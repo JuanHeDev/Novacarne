@@ -1,7 +1,11 @@
+import AppTextField from '../../components/ui/AppTextField';
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
@@ -24,7 +28,7 @@ interface Perfil {
 }
 
 export default function PerfilScreen() {
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
@@ -57,9 +61,6 @@ export default function PerfilScreen() {
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Perfil | null>(null);
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
   const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
@@ -228,18 +229,16 @@ export default function PerfilScreen() {
 
           <Image source={require('../../assets/images/registros/users.png')} style={styles.cardImage} contentFit="contain" />
 
-          <TextInput
-            style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
+          <AppTextField
+            
             placeholder="Nombre completo"
-            placeholderTextColor="#888"
             value={nombre}
             onChangeText={setNombre}
           />
 
-          <TextInput
-            style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
+          <AppTextField
+            
             placeholder="Correo electrónico"
-            placeholderTextColor="#888"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -267,7 +266,7 @@ export default function PerfilScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="badge-account" size={20} color={colors.accent} />
-              <Text style={[rol ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
+              <Text style={[rol ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
                 {rol || 'Rol'}
               </Text>
             </View>
@@ -286,7 +285,7 @@ export default function PerfilScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="store" size={20} color={colors.accent} />
-              <Text style={[sucursalId ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
+              <Text style={[sucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
                 {sucursales.find(s => s.id === sucursalId)?.nombre || 'Sucursal'}
               </Text>
             </View>
@@ -306,7 +305,7 @@ export default function PerfilScreen() {
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : perfiles.length === 0 ? (
-            <Text style={{ color: '#888', textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
               No hay perfiles registrados aún.
             </Text>
           ) : (
@@ -333,108 +332,86 @@ export default function PerfilScreen() {
       </ScrollView>
 
       {/* ——— MODAL DE EDICIÓN ——— */}
-      <Modal visible={showEditModal} transparent animationType="fade" onRequestClose={() => setShowEditModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : 450 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Perfil</Text>
-            <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editPerfil?.nombre_completo}</Text>
+      <AppModal visible={showEditModal} onRequestClose={() => setShowEditModal(false)} width={isMobile ? width * 0.9 : 450} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Perfil</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editPerfil?.nombre_completo}</Text>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Nombre completo</Text>
-            <TextInput
-              style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
-              placeholder="Nombre completo"
-              placeholderTextColor="#888"
-              value={editNombre}
-              onChangeText={setEditNombre}
-            />
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Nombre completo</Text>
+        <AppTextField
+          placeholder="Nombre completo"
+          value={editNombre}
+          onChangeText={setEditNombre}
+        />
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Rol</Text>
-            <TouchableOpacity
-              style={[styles.dropdown, { borderColor: colors.accent }]}
-              onPress={() => { setPickerItems(roles); setPickerTitle('Seleccionar rol'); setPickerTarget('editRol'); setPickerVisible(true); }}
-            >
-              <View style={styles.dropdownLeft}>
-                <MaterialCommunityIcons name="badge-account" size={20} color={colors.accent} />
-                <Text style={[editRol ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
-                  {editRol || 'Rol'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
-            </TouchableOpacity>
-
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Sucursal</Text>
-            <TouchableOpacity
-              style={[styles.dropdown, { borderColor: colors.accent }]}
-              onPress={() => {
-                setPickerItems(sucursales.map(s => s.nombre));
-                setPickerValues(sucursales.map(s => s.id));
-                setPickerTitle('Seleccionar sucursal');
-                setPickerTarget('editSucursal');
-                setPickerVisible(true);
-              }}
-            >
-              <View style={styles.dropdownLeft}>
-                <MaterialCommunityIcons name="store" size={20} color={colors.accent} />
-                <Text style={[editSucursalId ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
-                  {sucursales.find(s => s.id === editSucursalId)?.nombre || 'Sucursal'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
-            </TouchableOpacity>
-
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]} onPress={() => setShowEditModal(false)}>
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: colors.accent }]} onPress={handleGuardarEdit}>
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Guardar</Text>
-              </TouchableOpacity>
-            </View>
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Rol</Text>
+        <TouchableOpacity
+          style={[styles.dropdown, { borderColor: colors.accent }]}
+          onPress={() => { setPickerItems(roles); setPickerTitle('Seleccionar rol'); setPickerTarget('editRol'); setPickerVisible(true); }}
+        >
+          <View style={styles.dropdownLeft}>
+            <MaterialCommunityIcons name="badge-account" size={20} color={colors.accent} />
+            <Text style={[editRol ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              {editRol || 'Rol'}
+            </Text>
           </View>
+          <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
+        </TouchableOpacity>
+
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Sucursal</Text>
+        <TouchableOpacity
+          style={[styles.dropdown, { borderColor: colors.accent }]}
+          onPress={() => {
+            setPickerItems(sucursales.map(s => s.nombre));
+            setPickerValues(sucursales.map(s => s.id));
+            setPickerTitle('Seleccionar sucursal');
+            setPickerTarget('editSucursal');
+            setPickerVisible(true);
+          }}
+        >
+          <View style={styles.dropdownLeft}>
+            <MaterialCommunityIcons name="store" size={20} color={colors.accent} />
+            <Text style={[editSucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              {sucursales.find(s => s.id === editSucursalId)?.nombre || 'Sucursal'}
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
+        </TouchableOpacity>
+
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowEditModal(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Guardar" onPress={handleGuardarEdit} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
 
       {/* ——— CONFIRMACIÓN DE ELIMINACIÓN ——— */}
-      <Modal visible={deleteConfirmVisible} transparent animationType="fade" onRequestClose={() => setDeleteConfirmVisible(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : 400 }]}>
-            <MaterialCommunityIcons name="alert-circle" size={48} color="#e74c3c" />
-            <Text style={[modalStyles.title, { color: colors.text, marginTop: 8 }]}>Eliminar perfil</Text>
-            <Text style={{ color: colors.text + '99', textAlign: 'center', fontSize: 14 }}>
-              ¿Estás seguro de eliminar a {deleteTarget?.nombre_completo}?
-            </Text>
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]} onPress={() => { setDeleteConfirmVisible(false); setDeleteTarget(null); }}>
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: '#e74c3c' }]} onPress={handleEliminar}>
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Eliminar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      <AppModal visible={deleteConfirmVisible} onRequestClose={() => setDeleteConfirmVisible(false)} width={isMobile ? width * 0.9 : 400} style={modalStyles.content}>
+        <MaterialCommunityIcons name="alert-circle" size={48} color="#e74c3c" />
+        <Text style={[modalStyles.title, { color: colors.text, marginTop: 8 }]}>Eliminar perfil</Text>
+        <Text style={{ color: colors.text + '99', textAlign: 'center', fontSize: 14 }}>
+          ¿Estás seguro de eliminar a {deleteTarget?.nombre_completo}?
+        </Text>
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => { setDeleteConfirmVisible(false); setDeleteTarget(null); }} style={{ flex: 1 }} />
+          <PrimaryButton variant="danger" label="Eliminar" onPress={handleEliminar} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
 
       {/* ——— PICKER MODAL ——— */}
-      <Modal visible={pickerVisible} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.pickerContent, { backgroundColor: colors.card, width: isMobile ? width * 0.8 : 350 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
-            {pickerItems.map(item => (
-              <TouchableOpacity
-                key={item}
-                style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
-                onPress={() => pickerSelect(item)}
-              >
-                <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
-              <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <AppModal visible={pickerVisible} onRequestClose={() => setPickerVisible(false)} width={isMobile ? width * 0.8 : 350} style={modalStyles.pickerContent}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
+        {pickerItems.map(item => (
+          <TouchableOpacity
+            key={item}
+            style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
+            onPress={() => pickerSelect(item)}
+          >
+            <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
+          <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
+        </TouchableOpacity>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
@@ -468,14 +445,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderWidth: 2,
     borderColor: '#170c79',
-  },
-  input: {
-    width: '100%',
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   dropdown: {
     width: '100%',
@@ -536,15 +505,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  input: {
+    width: '100%',
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 15,
+  },
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -579,9 +550,6 @@ const modalStyles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
   },
   buttonAccept: {
     borderWidth: 0,

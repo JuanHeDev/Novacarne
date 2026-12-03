@@ -1,6 +1,8 @@
+import AppModal from '../../components/ui/AppModal';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -19,7 +21,7 @@ function generarCode128(): string {
 }
 
 export default function ProductoScreen() {
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [nombre, setNombre] = useState('');
@@ -37,9 +39,6 @@ export default function ProductoScreen() {
   const [alertMessage, setAlertMessage] = useState('');
   const [alertTipo, setAlertTipo] = useState<'success' | 'error' | 'info'>('info');
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
@@ -131,7 +130,7 @@ export default function ProductoScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
-              <Text style={[categoria ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
+              <Text style={[categoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
                 {categoria || 'Categoría'}
               </Text>
             </View>
@@ -144,7 +143,7 @@ export default function ProductoScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="scale-balance" size={20} color={colors.accent} />
-              <Text style={[unidad ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
+              <Text style={[unidad ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
                 {unidad || 'Unidad'}
               </Text>
             </View>
@@ -157,8 +156,8 @@ export default function ProductoScreen() {
               <Switch
                 value={insumo}
                 onValueChange={setInsumo}
-                trackColor={{ false: '#888', true: colors.accent }}
-                thumbColor={insumo ? '#fff' : '#ccc'}
+                trackColor={{ false: colors.muted, true: colors.accent }}
+                thumbColor={insumo ? colors.onAccent : colors.border}
               />
               <Text style={[styles.switchValue, { color: colors.text }]}>{insumo ? 'Sí' : 'No'}</Text>
             </View>
@@ -171,25 +170,21 @@ export default function ProductoScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={pickerVisible} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.pickerContent, { backgroundColor: colors.card, width: isMobile ? width * 0.8 : 350 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
-            {pickerItems.map(item => (
-              <TouchableOpacity
-                key={item}
-                style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
-                onPress={() => pickerSelect(item)}
-              >
-                <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
-              <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <AppModal visible={pickerVisible} onRequestClose={() => setPickerVisible(false)} width={isMobile ? width * 0.8 : 350} style={modalStyles.pickerContent}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
+        {pickerItems.map(item => (
+          <TouchableOpacity
+            key={item}
+            style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
+            onPress={() => pickerSelect(item)}
+          >
+            <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
+          <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
+        </TouchableOpacity>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} tipo={alertTipo} onClose={() => setAlertVisible(false)} />
     </View>
@@ -219,14 +214,6 @@ const styles = StyleSheet.create({
   cardIcon: {
     alignSelf: 'center',
     marginBottom: 4,
-  },
-  input: {
-    width: '100%',
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   dropdown: {
     width: '100%',
@@ -278,15 +265,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  input: {
+    width: '100%',
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 15,
+  },
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   pickerContent: {
     borderRadius: 16,
     padding: 20,

@@ -1,7 +1,11 @@
+import AppTextField from '../../components/ui/AppTextField';
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
@@ -17,7 +21,7 @@ interface Sucursal {
 }
 
 export default function SucursalScreen() {
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [nombre, setNombre] = useState('');
@@ -36,9 +40,6 @@ export default function SucursalScreen() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
   const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
@@ -187,24 +188,21 @@ export default function SucursalScreen() {
 
           <Image source={require('../../assets/images/registros/sucursal.avif')} style={styles.cardImage} contentFit="contain" />
 
-          <TextInput
-            style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
+          <AppTextField
+            
             placeholder="Nombre"
-            placeholderTextColor="#888"
             value={nombre}
             onChangeText={setNombre}
           />
-          <TextInput
-            style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
+          <AppTextField
+            
             placeholder="Dirección"
-            placeholderTextColor="#888"
             value={direccion}
             onChangeText={setDireccion}
           />
-          <TextInput
-            style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
+          <AppTextField
+            
             placeholder="Teléfono"
-            placeholderTextColor="#888"
             value={telefono}
             onChangeText={setTelefono}
             keyboardType="phone-pad"
@@ -225,15 +223,15 @@ export default function SucursalScreen() {
             <Switch
               value={mostrarEliminados}
               onValueChange={setMostrarEliminados}
-              trackColor={{ false: '#888', true: colors.accent }}
-              thumbColor={mostrarEliminados ? '#fff' : '#ccc'}
+              trackColor={{ false: colors.muted, true: colors.accent }}
+              thumbColor={mostrarEliminados ? colors.onAccent : colors.border}
             />
           </View>
 
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : sucursales.filter(s => mostrarEliminados || !s.deleted_at).length === 0 ? (
-            <Text style={{ color: '#888', textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
               {sucursales.length === 0
                 ? 'No hay sucursales registradas aún.'
                 : 'No hay sucursales que coincidan con los filtros.'}
@@ -245,7 +243,7 @@ export default function SucursalScreen() {
                   <Text style={[styles.sucursalNombre, { color: colors.text }]}>
                     {s.nombre}
                     {s.deleted_at ? (
-                      <Text style={{ color: '#e74c3c', fontSize: 12, fontWeight: 'normal' }}> (Eliminado)</Text>
+                      <Text style={{ color: colors.danger, fontSize: 12, fontWeight: 'normal' }}> (Eliminado)</Text>
                     ) : null}
                   </Text>
                   <Text style={[styles.sucursalDetalle, { color: colors.text + '99' }]}>{s.dirección} · {s.telefono}</Text>
@@ -264,7 +262,7 @@ export default function SucursalScreen() {
                         <MaterialCommunityIcons
                           name={s.is_active ? 'check-circle' : 'close-circle'}
                           size={18}
-                          color={s.is_active ? '#2ecc71' : '#e74c3c'}
+                          color={s.is_active ? colors.success : colors.danger}
                         />
                       </TouchableOpacity>
                       <TouchableOpacity style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(s)}>
@@ -283,41 +281,29 @@ export default function SucursalScreen() {
       </ScrollView>
 
       {/* ——— MODAL DE EDICIÓN ——— */}
-      <Modal visible={showEditModal} transparent animationType="fade" onRequestClose={() => setShowEditModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : 450 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Sucursal</Text>
-            <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editSucursal?.nombre}</Text>
+      <AppModal visible={showEditModal} onRequestClose={() => setShowEditModal(false)} width={isMobile ? width * 0.9 : 450} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Sucursal</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editSucursal?.nombre}</Text>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Dirección</Text>
-            <TextInput
-              style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
-              placeholder="Dirección"
-              placeholderTextColor="#888"
-              value={editDireccion}
-              onChangeText={setEditDireccion}
-            />
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Teléfono</Text>
-            <TextInput
-              style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
-              placeholder="Teléfono"
-              placeholderTextColor="#888"
-              value={editTelefono}
-              onChangeText={setEditTelefono}
-              keyboardType="phone-pad"
-            />
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Dirección</Text>
+        <AppTextField
+          placeholder="Dirección"
+          value={editDireccion}
+          onChangeText={setEditDireccion}
+        />
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Teléfono</Text>
+        <AppTextField
+          placeholder="Teléfono"
+          value={editTelefono}
+          onChangeText={setEditTelefono}
+          keyboardType="phone-pad"
+        />
 
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]} onPress={() => setShowEditModal(false)}>
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: colors.accent }]} onPress={handleGuardarEdit}>
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Guardar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowEditModal(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Guardar" onPress={handleGuardarEdit} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
@@ -351,14 +337,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderWidth: 2,
     borderColor: '#170c79',
-  },
-  input: {
-    width: '100%',
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   primaryBtn: {
     flexDirection: 'row',
@@ -424,12 +402,6 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -458,21 +430,5 @@ const modalStyles = StyleSheet.create({
     gap: 12,
     width: '100%',
     marginTop: 8,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });

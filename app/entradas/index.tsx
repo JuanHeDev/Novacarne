@@ -1,7 +1,11 @@
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import AppTextField from '../../components/ui/AppTextField';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Modal, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Image, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Header from '../../components/Header';
 import { useCanal } from '../../contexts/CanalContext';
 import { useDespiece } from '../../contexts/DespieceContext';
@@ -10,7 +14,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 
 export default function Entradas() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
   const { resetRegistros: resetDespieceRegistros } = useDespiece();
   const { resetRegistros: resetCanalRegistros } = useCanal();
@@ -28,9 +32,6 @@ export default function Entradas() {
   const [persona2Nombre, setPersona2Nombre] = useState('');
   const [persona2Peso, setPersona2Peso] = useState('');
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const cardPadding = isWeb ? 32 : isTablet ? 28 : 24;
@@ -101,22 +102,22 @@ export default function Entradas() {
             </TouchableOpacity>
           ) : (
             <TouchableOpacity 
-              style={[styles.mainButton, { backgroundColor: '#888' }]}
+              style={[styles.mainButton, { backgroundColor: colors.muted }]}
               disabled
             >
               <MaterialCommunityIcons name="plus" size={20} color="#fff" />
-              <Text style={[styles.mainButtonText, { color: '#fff' }]}>Nuevo lote</Text>
+              <Text style={[styles.mainButtonText, { color: colors.onAccent }]}>Nuevo lote</Text>
             </TouchableOpacity>
           )}
 
           <View style={[styles.stepsContainer, { borderColor: colors.accent }]}>
             <TouchableOpacity 
-              style={[styles.subButton, { borderColor: canalCompletado ? '#aaa' : (nuevoLoteActivo ? colors.accent : '#aaa') }]}
+              style={[styles.subButton, { borderColor: canalCompletado ? colors.disabled : (nuevoLoteActivo ? colors.accent : colors.disabled) }]}
               disabled={!nuevoLoteActivo || canalCompletado}
               onPress={handleCanal}
             >
-              <MaterialCommunityIcons name="pig" size={24} color={canalCompletado ? '#aaa' : (nuevoLoteActivo ? colors.text : '#aaa')} />
-              <Text style={[styles.subButtonText, { color: canalCompletado ? '#aaa' : (nuevoLoteActivo ? colors.text : '#aaa') }]}>
+              <MaterialCommunityIcons name="pig" size={24} color={canalCompletado ? colors.disabled : (nuevoLoteActivo ? colors.text : colors.disabled)} />
+              <Text style={[styles.subButtonText, { color: canalCompletado ? colors.disabled : (nuevoLoteActivo ? colors.text : colors.disabled) }]}>
                 1. Canal
               </Text>
               {canalCompletado && (
@@ -125,12 +126,12 @@ export default function Entradas() {
             </TouchableOpacity>
 
             <TouchableOpacity 
-              style={[styles.subButton, { borderColor: despieceCompletado ? '#aaa' : (despieceHabilitado ? colors.accent : '#aaa') }]}
+              style={[styles.subButton, { borderColor: despieceCompletado ? colors.disabled : (despieceHabilitado ? colors.accent : colors.disabled) }]}
               disabled={!despieceHabilitado || despieceCompletado}
               onPress={() => router.push('/entradas/despiece')}
             >
-              <MaterialCommunityIcons name="knife" size={24} color={despieceCompletado ? '#aaa' : (despieceHabilitado ? colors.text : '#aaa')} />
-              <Text style={[styles.subButtonText, { color: despieceCompletado ? '#aaa' : (despieceHabilitado ? colors.text : '#aaa') }]}>
+              <MaterialCommunityIcons name="knife" size={24} color={despieceCompletado ? colors.disabled : (despieceHabilitado ? colors.text : colors.disabled)} />
+              <Text style={[styles.subButtonText, { color: despieceCompletado ? colors.disabled : (despieceHabilitado ? colors.text : colors.disabled) }]}>
                 2. Despiece
               </Text>
               {(despieceCompletado || despieceConDatos) && (
@@ -153,84 +154,66 @@ export default function Entradas() {
       </View>
 
       {/* ——— MODAL CONFIGURACIÓN DE CANALES ——— */}
-      <Modal visible={showConfigModal} transparent animationType="fade" onRequestClose={() => setShowConfigModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.92 : 460 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Configurar canales</Text>
+      <AppModal visible={showConfigModal} onRequestClose={() => setShowConfigModal(false)} width={isMobile ? width * 0.92 : 460} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Configurar canales</Text>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Cantidad de canales a capturar</Text>
-            <TextInput
-              style={[modalStyles.input, { borderColor: colors.accent, color: colors.text }]}
-              placeholder="Ej. 10"
-              placeholderTextColor="#888"
-              value={cantidadInput}
-              onChangeText={text => setCantidadInput(text.replace(/[^0-9]/g, '').slice(0, 2))}
-              keyboardType="number-pad"
-            />
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Cantidad de canales a capturar</Text>
+        <AppTextField
+          placeholder="Ej. 10"
+          value={cantidadInput}
+          onChangeText={text => setCantidadInput(text.replace(/[^0-9]/g, '').slice(0, 2))}
+          keyboardType="number-pad"
+        />
 
-            <View style={modalStyles.switchRow}>
-              <Text style={[modalStyles.switchLabel, { color: colors.text }]}>Cargado de canales por persona</Text>
-              <Switch
-                value={cargaPorPersona}
-                onValueChange={setCargaPorPersona}
-                trackColor={{ false: '#888', true: colors.accent }}
-                thumbColor={cargaPorPersona ? '#fff' : '#ccc'}
+        <View style={modalStyles.switchRow}>
+          <Text style={[modalStyles.switchLabel, { color: colors.text }]}>Cargado de canales por persona</Text>
+          <Switch
+            value={cargaPorPersona}
+            onValueChange={setCargaPorPersona}
+            trackColor={{ false: colors.muted, true: colors.accent }}
+            thumbColor={cargaPorPersona ? colors.onAccent : colors.border}
+          />
+        </View>
+
+        {cargaPorPersona && (
+          <>
+            <View style={modalStyles.personRow}>
+              <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Persona 1</Text>
+              <AppTextField
+                placeholder="Nombre"
+                value={persona1Nombre}
+                onChangeText={setPersona1Nombre}
+              />
+              <AppTextField
+                placeholder="Peso (kg)"
+                value={persona1Peso}
+                onChangeText={text => setPersona1Peso(text.replace(/[^0-9.]/g, '').slice(0, 5))}
+                keyboardType="decimal-pad"
               />
             </View>
 
-            {cargaPorPersona && (
-              <>
-                <View style={modalStyles.personRow}>
-                  <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Persona 1</Text>
-                  <TextInput
-                    style={[modalStyles.input, { borderColor: colors.accent, color: colors.text }]}
-                    placeholder="Nombre"
-                    placeholderTextColor="#888"
-                    value={persona1Nombre}
-                    onChangeText={setPersona1Nombre}
-                  />
-                  <TextInput
-                    style={[modalStyles.input, { borderColor: colors.accent, color: colors.text }]}
-                    placeholder="Peso (kg)"
-                    placeholderTextColor="#888"
-                    value={persona1Peso}
-                    onChangeText={text => setPersona1Peso(text.replace(/[^0-9.]/g, '').slice(0, 5))}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-
-                <View style={modalStyles.personRow}>
-                  <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Persona 2 (opcional)</Text>
-                  <TextInput
-                    style={[modalStyles.input, { borderColor: colors.accent, color: colors.text }]}
-                    placeholder="Nombre"
-                    placeholderTextColor="#888"
-                    value={persona2Nombre}
-                    onChangeText={setPersona2Nombre}
-                  />
-                  <TextInput
-                    style={[modalStyles.input, { borderColor: colors.accent, color: colors.text }]}
-                    placeholder="Peso (kg)"
-                    placeholderTextColor="#888"
-                    value={persona2Peso}
-                    onChangeText={text => setPersona2Peso(text.replace(/[^0-9.]/g, '').slice(0, 5))}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-              </>
-            )}
-
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]} onPress={() => setShowConfigModal(false)}>
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: cantidadInput.trim() ? colors.accent : '#888' }]} onPress={handleConfirmarConfig} disabled={!cantidadInput.trim()}>
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Continuar</Text>
-              </TouchableOpacity>
+            <View style={modalStyles.personRow}>
+              <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Persona 2 (opcional)</Text>
+              <AppTextField
+                placeholder="Nombre"
+                value={persona2Nombre}
+                onChangeText={setPersona2Nombre}
+              />
+              <AppTextField
+                placeholder="Peso (kg)"
+                value={persona2Peso}
+                onChangeText={text => setPersona2Peso(text.replace(/[^0-9.]/g, '').slice(0, 5))}
+                keyboardType="decimal-pad"
+              />
             </View>
-          </View>
+          </>
+        )}
+
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowConfigModal(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Continuar" onPress={handleConfirmarConfig} disabled={!cantidadInput.trim()} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }
@@ -249,10 +232,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'center',
     marginBottom: 20,
-  },
-  iconSection: {
-    alignItems: 'center',
-    marginBottom: 24,
   },
   iconImage: {
     width: 120,
@@ -315,28 +294,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
-  consultButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  consultButtonText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -354,14 +314,6 @@ const modalStyles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginTop: 4,
-  },
-  input: {
-    width: '100%',
-    height: 46,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   switchRow: {
     flexDirection: 'row',
@@ -383,21 +335,5 @@ const modalStyles = StyleSheet.create({
     gap: 12,
     width: '100%',
     marginTop: 12,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });

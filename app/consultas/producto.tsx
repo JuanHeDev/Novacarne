@@ -1,7 +1,11 @@
+import AppTextField from '../../components/ui/AppTextField';
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Modal, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -25,7 +29,7 @@ interface Producto {
 }
 
 export default function ConsultaProductos() {
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -54,9 +58,6 @@ export default function ConsultaProductos() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
   const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
@@ -201,7 +202,7 @@ export default function ConsultaProductos() {
               style={[styles.filtroDropdown, { borderColor: colors.accent }]}
               onPress={() => { setPickerItems(categorias); setPickerTitle('Filtrar por categoría'); setPickerTarget('filtro'); setPickerVisible(true); }}
             >
-              <Text style={[filtroCategoria ? { color: colors.text } : { color: '#888' }, { fontSize: 14 }]}>
+              <Text style={[filtroCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 14 }]}>
                 {filtroCategoria || 'Todas las categorías'}
               </Text>
               <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text} />
@@ -218,15 +219,15 @@ export default function ConsultaProductos() {
             <Switch
               value={mostrarEliminados}
               onValueChange={v => { setMostrarEliminados(v); setPagina(1); }}
-              trackColor={{ false: '#888', true: colors.accent }}
-              thumbColor={mostrarEliminados ? '#fff' : '#ccc'}
+              trackColor={{ false: colors.muted, true: colors.accent }}
+              thumbColor={mostrarEliminados ? colors.onAccent : colors.border}
             />
           </View>
 
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : productosVisibles.length === 0 ? (
-            <Text style={{ color: '#888', textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
               {productos.length === 0
                 ? 'No hay productos registrados.'
                 : 'No hay productos que coincidan con los filtros.'}
@@ -252,13 +253,13 @@ export default function ConsultaProductos() {
                         {p.es_insumo && (
                           <View style={[styles.badge, { backgroundColor: '#27ae6022' }]}>
                             <MaterialCommunityIcons name="archive" size={13} color="#27ae60" />
-                            <Text style={[styles.badgeText, { color: '#27ae60' }]}>Insumo</Text>
+                            <Text style={[styles.badgeText, { color: colors.success }]}>Insumo</Text>
                           </View>
                         )}
                         {p.deleted_at && (
                           <View style={[styles.badge, { backgroundColor: '#e74c3c22' }]}>
                             <MaterialCommunityIcons name="alert-circle" size={13} color="#e74c3c" />
-                            <Text style={[styles.badgeText, { color: '#e74c3c' }]}>Eliminado</Text>
+                            <Text style={[styles.badgeText, { color: colors.danger }]}>Eliminado</Text>
                           </View>
                         )}
                       </View>
@@ -297,8 +298,8 @@ export default function ConsultaProductos() {
                   disabled={paginaSegura <= 1}
                   onPress={() => setPagina(paginaSegura - 1)}
                 >
-                  <MaterialCommunityIcons name="chevron-left" size={20} color={paginaSegura <= 1 ? '#888' : colors.accent} />
-                  <Text style={[styles.paginadorText, { color: paginaSegura <= 1 ? '#888' : colors.accent }]}>Anterior</Text>
+                  <MaterialCommunityIcons name="chevron-left" size={20} color={paginaSegura <= 1 ? colors.muted : colors.accent} />
+                  <Text style={[styles.paginadorText, { color: paginaSegura <= 1 ? colors.muted : colors.accent }]}>Anterior</Text>
                 </TouchableOpacity>
                 <Text style={[styles.paginadorInfo, { color: colors.text }]}>
                   Página {paginaSegura} de {totalPaginas}
@@ -308,8 +309,8 @@ export default function ConsultaProductos() {
                   disabled={paginaSegura >= totalPaginas}
                   onPress={() => setPagina(paginaSegura + 1)}
                 >
-                  <Text style={[styles.paginadorText, { color: paginaSegura >= totalPaginas ? '#888' : colors.accent }]}>Siguiente</Text>
-                  <MaterialCommunityIcons name="chevron-right" size={20} color={paginaSegura >= totalPaginas ? '#888' : colors.accent} />
+                  <Text style={[styles.paginadorText, { color: paginaSegura >= totalPaginas ? colors.muted : colors.accent }]}>Siguiente</Text>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={paginaSegura >= totalPaginas ? colors.muted : colors.accent} />
                 </TouchableOpacity>
               </View>
             </>
@@ -318,95 +319,81 @@ export default function ConsultaProductos() {
       </ScrollView>
 
       {/* ——— MODAL DE EDICIÓN ——— */}
-      <Modal visible={showEditModal} transparent animationType="fade" onRequestClose={() => setShowEditModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : 450 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Producto</Text>
-            <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editProducto?.nombre}</Text>
+      <AppModal visible={showEditModal} onRequestClose={() => setShowEditModal(false)} width={isMobile ? width * 0.9 : 450} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Modificar Producto</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>{editProducto?.nombre}</Text>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Categoría</Text>
-            <TouchableOpacity
-              style={[styles.dropdown, { borderColor: colors.accent }]}
-              onPress={() => { setPickerItems(categorias); setPickerTitle('Seleccionar categoría'); setPickerTarget('editCategoria'); setPickerVisible(true); }}
-            >
-              <View style={styles.dropdownLeft}>
-                <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
-                <Text style={[editCategoria ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
-                  {editCategoria || 'Categoría'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
-            </TouchableOpacity>
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Categoría</Text>
+        <TouchableOpacity
+          style={[styles.dropdown, { borderColor: colors.accent }]}
+          onPress={() => { setPickerItems(categorias); setPickerTitle('Seleccionar categoría'); setPickerTarget('editCategoria'); setPickerVisible(true); }}
+        >
+          <View style={styles.dropdownLeft}>
+            <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
+            <Text style={[editCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              {editCategoria || 'Categoría'}
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
+        </TouchableOpacity>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Unidad de medida</Text>
-            <TouchableOpacity
-              style={[styles.dropdown, { borderColor: colors.accent }]}
-              onPress={() => { setPickerItems(unidades); setPickerTitle('Seleccionar unidad'); setPickerTarget('editUnidad'); setPickerVisible(true); }}
-            >
-              <View style={styles.dropdownLeft}>
-                <MaterialCommunityIcons name="scale-balance" size={20} color={colors.accent} />
-                <Text style={[editUnidad ? { color: colors.text } : { color: '#888' }, { fontSize: 15 }]}>
-                  {editUnidad || 'Unidad'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
-            </TouchableOpacity>
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Unidad de medida</Text>
+        <TouchableOpacity
+          style={[styles.dropdown, { borderColor: colors.accent }]}
+          onPress={() => { setPickerItems(unidades); setPickerTitle('Seleccionar unidad'); setPickerTarget('editUnidad'); setPickerVisible(true); }}
+        >
+          <View style={styles.dropdownLeft}>
+            <MaterialCommunityIcons name="scale-balance" size={20} color={colors.accent} />
+            <Text style={[editUnidad ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              {editUnidad || 'Unidad'}
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
+        </TouchableOpacity>
 
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Precio de venta</Text>
-            <TextInput
-              style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
-              placeholder="Precio de venta"
-              placeholderTextColor="#888"
-              value={editPrecioVenta}
-              onChangeText={setEditPrecioVenta}
-              keyboardType="decimal-pad"
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Precio de venta</Text>
+        <AppTextField
+          placeholder="Precio de venta"
+          value={editPrecioVenta}
+          onChangeText={setEditPrecioVenta}
+          keyboardType="decimal-pad"
+        />
+
+        <View style={styles.switchRow}>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>¿Es insumo?</Text>
+          <View style={styles.switchInner}>
+            <Switch
+              value={editInsumo}
+              onValueChange={setEditInsumo}
+              trackColor={{ false: colors.muted, true: colors.accent }}
+              thumbColor={editInsumo ? colors.onAccent : colors.border}
             />
-
-            <View style={styles.switchRow}>
-              <Text style={[styles.switchLabel, { color: colors.text }]}>¿Es insumo?</Text>
-              <View style={styles.switchInner}>
-                <Switch
-                  value={editInsumo}
-                  onValueChange={setEditInsumo}
-                  trackColor={{ false: '#888', true: colors.accent }}
-                  thumbColor={editInsumo ? '#fff' : '#ccc'}
-                />
-                <Text style={[styles.switchValue, { color: colors.text }]}>{editInsumo ? 'Sí' : 'No'}</Text>
-              </View>
-            </View>
-
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]} onPress={() => setShowEditModal(false)}>
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: colors.accent }]} onPress={handleGuardarEdit}>
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Guardar</Text>
-              </TouchableOpacity>
-            </View>
+            <Text style={[styles.switchValue, { color: colors.text }]}>{editInsumo ? 'Sí' : 'No'}</Text>
           </View>
         </View>
-      </Modal>
+
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowEditModal(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Guardar" onPress={handleGuardarEdit} style={{ flex: 1 }} />
+        </View>
+      </AppModal>
 
       {/* ——— PICKER MODAL ——— */}
-      <Modal visible={pickerVisible} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.pickerContent, { backgroundColor: colors.card, width: isMobile ? width * 0.8 : 350 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
-            {pickerItems.map(item => (
-              <TouchableOpacity
-                key={item}
-                style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
-                onPress={() => pickerSelect(item)}
-              >
-                <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
-              <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <AppModal visible={pickerVisible} onRequestClose={() => setPickerVisible(false)} width={isMobile ? width * 0.8 : 350} style={modalStyles.pickerContent}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>{pickerTitle}</Text>
+        {pickerItems.map(item => (
+          <TouchableOpacity
+            key={item}
+            style={[modalStyles.pickerItem, { borderBottomColor: colors.accent + '22' }]}
+            onPress={() => pickerSelect(item)}
+          >
+            <Text style={[modalStyles.pickerItemText, { color: colors.text }]}>{item}</Text>
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
+          <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
+        </TouchableOpacity>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
@@ -453,14 +440,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  input: {
-    width: '100%',
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   switchRow: {
     flexDirection: 'row',
@@ -595,12 +574,6 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -629,22 +602,6 @@ const modalStyles = StyleSheet.create({
     gap: 12,
     width: '100%',
     marginTop: 8,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
   },
   pickerContent: {
     borderRadius: 16,

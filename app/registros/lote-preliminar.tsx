@@ -1,14 +1,15 @@
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
 
 export default function LotePreliminarScreen() {
-  const { width } = useWindowDimensions();
+  const { width, isWeb, isTablet } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [cantidadCerdos, setCantidadCerdos] = useState('');
@@ -19,8 +20,6 @@ export default function LotePreliminarScreen() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
-  const isWeb = width >= 1024;
-  const isTablet = width >= 768 && width < 1024;
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
 
   const handleRegistrar = async () => {

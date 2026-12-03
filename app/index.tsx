@@ -1,8 +1,9 @@
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import Header from '../components/Header';
 import { getPerfil } from '../lib/perfil';
@@ -16,7 +17,7 @@ function getGreeting() {
 
 export default function Index() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
   const [userName, setUserName] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -32,8 +33,6 @@ export default function Index() {
     return () => { activo = false; };
   }, []);
 
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 560 : isTablet ? 480 : width * 0.92;
   const cardPadding = isWeb ? 40 : isTablet ? 32 : 28;

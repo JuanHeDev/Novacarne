@@ -1,16 +1,19 @@
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import { supabase } from '../lib/supabase';
 import AlertModal from '../components/AlertModal';
 
 export default function Login() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isTablet, isWeb } = useBreakpoint();
   const { isDark, toggleTheme, colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,8 +22,6 @@ export default function Login() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 400 : isTablet ? 380 : width * 0.85;
   const cardPadding = isWeb ? 32 : isTablet ? 28 : 24;
@@ -55,7 +56,7 @@ export default function Login() {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       <TouchableOpacity
-        style={[styles.themeButton, { backgroundColor: colors.accent }]}
+        style={[styles.themeButton, { backgroundColor: colors.accent, top: insets.top ? insets.top + 8 : 50 }]}
         onPress={toggleTheme}
       >
         <MaterialCommunityIcons
@@ -138,7 +139,6 @@ const styles = StyleSheet.create({
   },
   themeButton: {
     position: 'absolute',
-    top: 50,
     right: 16,
     width: 44,
     height: 44,

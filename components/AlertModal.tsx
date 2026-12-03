@@ -22,7 +22,7 @@ const tipoIcon: Record<AlertTipo, React.ComponentProps<typeof MaterialCommunityI
 export default function AlertModal({ visible, title, message, onClose, tipo = 'info' }: AlertModalProps) {
   const { colors } = useTheme();
 
-  const tipoColor = tipo === 'success' ? '#27ae60' : tipo === 'error' ? '#e74c3c' : colors.accent;
+  const tipoColor = tipo === 'success' ? colors.success : tipo === 'error' ? colors.danger : colors.accent;
   const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {

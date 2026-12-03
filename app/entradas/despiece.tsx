@@ -1,8 +1,9 @@
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useDespiece, type CorteTara, type Registro } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
@@ -49,7 +50,7 @@ function iconoSubcategoria(cat: string): string {
 
 export default function Despiece() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
   const [showFinalizarModal, setShowFinalizarModal] = useState(false);
   const [alertVisible, setAlertVisible] = useState(false);
@@ -93,9 +94,6 @@ export default function Despiece() {
     setCargandoProductos(false);
   };
 
-  const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 900 : isTablet ? 700 : width * 0.95;
   const catItemWidth = isMobile ? '47%' : isTablet ? '30%' : '22%';
@@ -259,8 +257,8 @@ export default function Despiece() {
     const pasado = ordenPasos[step] > num;
     return (
       <View style={[styles.paso, { backgroundColor: activo ? colors.accent : (pasado ? colors.accent + '33' : colors.card), borderColor: activo ? colors.accent : colors.accent + '44' }]}>
-        <Text style={[styles.pasoNum, { color: activo ? '#fff' : colors.text }]}>{num}</Text>
-        <Text style={[styles.pasoLabel, { color: activo ? '#fff' : colors.text, fontWeight: activo ? '600' : '400' }]}>{label}</Text>
+        <Text style={[styles.pasoNum, { color: activo ? colors.onAccent : colors.text }]}>{num}</Text>
+        <Text style={[styles.pasoLabel, { color: activo ? colors.onAccent : colors.text, fontWeight: activo ? '600' : '400' }]}>{label}</Text>
       </View>
     );
   }
@@ -323,7 +321,7 @@ export default function Despiece() {
               {cargandoProductos ? (
                 <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
               ) : categorias.length === 0 ? (
-                <Text style={{ color: '#888', textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
                   No hay subcategorías disponibles.
                 </Text>
               ) : (
@@ -334,8 +332,8 @@ export default function Despiece() {
                       style={[styles.categoriaCard, { backgroundColor: cat === categoria ? colors.accent : colors.accent + '15', borderColor: cat === categoria ? colors.accent : 'transparent', width: catItemWidth }]}
                       onPress={() => handleSelectCategoria(cat)}
                     >
-                      <MaterialCommunityIcons name={iconoSubcategoria(cat) as any} size={28} color={cat === categoria ? '#fff' : colors.accent} />
-                      <Text style={[styles.categoriaText, { color: cat === categoria ? '#fff' : colors.text }]}>{cat}</Text>
+                      <MaterialCommunityIcons name={iconoSubcategoria(cat) as any} size={28} color={cat === categoria ? colors.onAccent : colors.accent} />
+                      <Text style={[styles.categoriaText, { color: cat === categoria ? colors.onAccent : colors.text }]}>{cat}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -355,7 +353,7 @@ export default function Despiece() {
               {cargandoProductos ? (
                 <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
               ) : cortes.length === 0 ? (
-                <Text style={{ color: '#888', textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
                   No hay productos registrados en esta categoría.
                 </Text>
               ) : (
@@ -366,8 +364,8 @@ export default function Despiece() {
                       style={[styles.corteCard, { backgroundColor: c.nombre === corte ? colors.accent : colors.accent + '10', borderColor: c.nombre === corte ? colors.accent : 'transparent', width: corteItemWidth }]}
                       onPress={() => handleSelectCorte(c.nombre)}
                     >
-                      <MaterialCommunityIcons name="food-steak" size={24} color={c.nombre === corte ? '#fff' : colors.accent} />
-                      <Text style={[styles.corteName, { color: c.nombre === corte ? '#fff' : colors.text }]}>{c.nombre}</Text>
+                      <MaterialCommunityIcons name="food-steak" size={24} color={c.nombre === corte ? colors.onAccent : colors.accent} />
+                      <Text style={[styles.corteName, { color: c.nombre === corte ? colors.onAccent : colors.text }]}>{c.nombre}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -405,11 +403,11 @@ export default function Despiece() {
               </View>
               {aplicaTara === null ? (
                 <View style={styles.taraButtons}>
-                  <TouchableOpacity style={[styles.taraChoiceBtn, { backgroundColor: '#4CAF50', marginRight: 12 }]} onPress={() => setAplicaTara(true)}>
+                  <TouchableOpacity style={[styles.taraChoiceBtn, { backgroundColor: colors.success, marginRight: 12 }]} onPress={() => setAplicaTara(true)}>
                     <MaterialCommunityIcons name="check" size={24} color="#fff" />
                     <Text style={styles.taraChoiceText}>Sí</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.taraChoiceBtn, { backgroundColor: '#e74c3c' }]} onPress={handleTaraNo}>
+                  <TouchableOpacity style={[styles.taraChoiceBtn, { backgroundColor: colors.danger }]} onPress={handleTaraNo}>
                     <MaterialCommunityIcons name="close" size={24} color="#fff" />
                     <Text style={styles.taraChoiceText}>No</Text>
                   </TouchableOpacity>
@@ -482,7 +480,7 @@ export default function Despiece() {
         {renderRegistros()}
 
         <TouchableOpacity
-          style={[styles.finalizarBtn, { backgroundColor: puedeFinalizar ? colors.accent : '#888' }]}
+          style={[styles.finalizarBtn, { backgroundColor: puedeFinalizar ? colors.accent : colors.muted }]}
           onPress={puedeFinalizar ? handleFinalizar : undefined}
         >
           <MaterialCommunityIcons name="check-circle" size={22} color="#fff" />
@@ -503,10 +501,10 @@ export default function Despiece() {
             </Text>
             <View style={styles.modalButtons}>
               <TouchableOpacity style={[styles.modalBtn, styles.modalBtnCancel]} onPress={() => setShowFinalizarModal(false)}>
-                <Text style={[styles.modalBtnText, { color: '#888' }]}>Cancelar</Text>
+                <Text style={[styles.modalBtnText, { color: colors.muted }]}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalBtn, styles.modalBtnConfirm, { backgroundColor: colors.accent }]} onPress={confirmarFinalizar}>
-                <Text style={[styles.modalBtnText, { color: '#fff' }]}>Confirmar y enviar</Text>
+                <Text style={[styles.modalBtnText, { color: colors.onAccent }]}>Confirmar y enviar</Text>
               </TouchableOpacity>
             </View>
           </View>

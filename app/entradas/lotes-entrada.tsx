@@ -1,8 +1,11 @@
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import Header from '../../components/Header';
@@ -35,7 +38,7 @@ const getDayRange = (daysAgo: number) => {
 export default function LotesEntrada() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { width } = useWindowDimensions();
+  const { width, isMobile, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
   const { completarCanal } = useEntradas();
   const [notas, setNotas] = useState('');
@@ -67,8 +70,6 @@ export default function LotesEntrada() {
   const mostrarNumCanales = numCanales > 0 ? numCanales : '--';
   const mostrarPesoTotal = pesoTotal > 0 ? pesoTotal.toFixed(2) : '--';
 
-  const isMobile = width < 768;
-  const isWeb = width >= 1024;
   const cardWidth = isWeb ? 500 : isMobile ? width * 0.9 : 420;
 
   const fetchPreliminares = async () => {
@@ -254,113 +255,95 @@ export default function LotesEntrada() {
             ]}
             onPress={handleAceptar}
           >
-            <Text style={[styles.acceptButtonText, { color: '#fff' }]}>Aceptar</Text>
+            <Text style={[styles.acceptButtonText, { color: colors.onAccent }]}>Aceptar</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* ——— MODAL SELECCIÓN LOTE PRELIMINAR + SUCURSAL ——— */}
-      <Modal visible={showSeleccionModal} transparent animationType="fade" onRequestClose={() => !guardando && setShowSeleccionModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : 480 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Lote preliminar</Text>
-            <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>
-              Selecciona el lote de hoy (o el del día anterior si no existe)
-            </Text>
+      <AppModal visible={showSeleccionModal} onRequestClose={() => !guardando && setShowSeleccionModal(false)} width={isMobile ? width * 0.9 : 480} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Lote preliminar</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>
+          Selecciona el lote de hoy (o el del día anterior si no existe)
+        </Text>
 
-            {cargandoOpciones ? (
-              <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
-            ) : preliminares.length === 0 ? (
-              <Text style={{ color: '#888', textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
-                No hay lotes preliminares registrados hoy ni ayer.
-              </Text>
-            ) : (
-              preliminares.map((p) => {
-                const seleccionado = preliminarId === p.id;
-                return (
-                  <TouchableOpacity
-                    key={p.id}
-                    style={[modalStyles.optionItem, { borderColor: seleccionado ? colors.accent : '#888' }]}
-                    onPress={() => setPreliminarId(p.id)}
-                  >
-                    <MaterialCommunityIcons
-                      name={seleccionado ? 'radiobox-marked' : 'radiobox-blank'}
-                      size={22}
-                      color={seleccionado ? colors.accent : '#888'}
-                    />
-                    <View style={modalStyles.optionInfo}>
-                      <Text style={[modalStyles.optionTitle, { color: colors.text }]}>
-                        {new Date(p.fecha_compra).toLocaleDateString('es-CO')}
-                      </Text>
-                      <Text style={[modalStyles.optionDetail, { color: colors.text + '99' }]}>
-                        {p.cantidad_cerdo_en_pie} cerdos
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-
-            <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Sucursal</Text>
-            {esAdmin ? (
-              <>
-                <TouchableOpacity
-                  style={[styles.dropdown, { borderColor: colors.accent, zIndex: 100 }]}
-                  onPress={() => setShowSucursalDropdown(!showSucursalDropdown)}
-                >
-                  <Text style={[styles.dropdownText, { color: sucursalId ? colors.text : '#888' }]}>
-                    {sucursales.find(s => s.id === sucursalId)?.nombre || 'Seleccionar'}
+        {cargandoOpciones ? (
+          <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
+        ) : preliminares.length === 0 ? (
+          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
+            No hay lotes preliminares registrados hoy ni ayer.
+          </Text>
+        ) : (
+          preliminares.map((p) => {
+            const seleccionado = preliminarId === p.id;
+            return (
+              <TouchableOpacity
+                key={p.id}
+                style={[modalStyles.optionItem, { borderColor: seleccionado ? colors.accent : colors.muted }]}
+                onPress={() => setPreliminarId(p.id)}
+              >
+                <MaterialCommunityIcons
+                  name={seleccionado ? 'radiobox-marked' : 'radiobox-blank'}
+                  size={22}
+                  color={seleccionado ? colors.accent : colors.muted}
+                />
+                <View style={modalStyles.optionInfo}>
+                  <Text style={[modalStyles.optionTitle, { color: colors.text }]}>
+                    {new Date(p.fecha_compra).toLocaleDateString('es-CO')}
                   </Text>
-                  <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
-                </TouchableOpacity>
+                  <Text style={[modalStyles.optionDetail, { color: colors.text + '99' }]}>
+                    {p.cantidad_cerdo_en_pie} cerdos
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
 
-                {showSucursalDropdown && (
-                  <View style={[styles.dropdownMenu, { backgroundColor: colors.card, borderColor: colors.accent, zIndex: 200 }]}>
-                    {sucursales.map((s) => (
-                      <TouchableOpacity
-                        key={s.id}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          setSucursalId(s.id);
-                          setShowSucursalDropdown(false);
-                        }}
-                      >
-                        <Text style={[styles.dropdownItemText, { color: colors.text }]}>{s.nombre}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </>
-            ) : (
-              <View style={[styles.dropdown, styles.dropdownLocked, { borderColor: colors.accent }]}>
-                <Text style={[styles.dropdownText, { color: colors.text }]}>
-                  {sucursales.find(s => s.id === sucursalId)?.nombre || 'Cargando...'}
-                </Text>
-                <MaterialCommunityIcons name="lock" size={18} color={colors.text + '99'} />
+        <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Sucursal</Text>
+        {esAdmin ? (
+          <>
+            <TouchableOpacity
+              style={[styles.dropdown, { borderColor: colors.accent, zIndex: 100 }]}
+              onPress={() => setShowSucursalDropdown(!showSucursalDropdown)}
+            >
+              <Text style={[styles.dropdownText, { color: sucursalId ? colors.text : colors.muted }]}>
+                {sucursales.find(s => s.id === sucursalId)?.nombre || 'Seleccionar'}
+              </Text>
+              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text} />
+            </TouchableOpacity>
+
+            {showSucursalDropdown && (
+              <View style={[styles.dropdownMenu, { backgroundColor: colors.card, borderColor: colors.accent, zIndex: 200 }]}>
+                {sucursales.map((s) => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={styles.dropdownItem}
+                    onPress={() => {
+                      setSucursalId(s.id);
+                      setShowSucursalDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: colors.text }]}>{s.nombre}</Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             )}
-
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity
-                style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]}
-                onPress={() => setShowSeleccionModal(false)}
-                disabled={guardando}
-              >
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: (preliminarId && sucursalId) ? colors.accent : '#888' }]}
-                onPress={handleConfirmarSeleccion}
-                disabled={!preliminarId || !sucursalId || guardando}
-              >
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>
-                  {guardando ? 'Guardando...' : 'Confirmar'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+          </>
+        ) : (
+          <View style={[styles.dropdown, styles.dropdownLocked, { borderColor: colors.accent }]}>
+            <Text style={[styles.dropdownText, { color: colors.text }]}>
+              {sucursales.find(s => s.id === sucursalId)?.nombre || 'Cargando...'}
+            </Text>
+            <MaterialCommunityIcons name="lock" size={18} color={colors.text + '99'} />
           </View>
+        )}
+
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowSeleccionModal(false)} disabled={guardando} style={{ flex: 1 }} />
+          <PrimaryButton label={guardando ? 'Guardando...' : 'Confirmar'} onPress={handleConfirmarSeleccion} disabled={!preliminarId || !sucursalId || guardando} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
@@ -481,12 +464,6 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -535,21 +512,5 @@ const modalStyles = StyleSheet.create({
     gap: 12,
     width: '100%',
     marginTop: 16,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });

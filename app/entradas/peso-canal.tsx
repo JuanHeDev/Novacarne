@@ -1,8 +1,11 @@
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import { useCanal, type PesoRegistro } from '../../contexts/CanalContext';
@@ -12,7 +15,7 @@ type RegistrosMap = Record<number, number>;
 
 export default function PesoCanal() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isMobile } = useBreakpoint();
   const { isDark, colors } = useTheme();
   const { agregarRegistros } = useCanal();
   const { cantidadCanales, personasCarga } = useEntradas();
@@ -23,7 +26,6 @@ export default function PesoCanal() {
   const [pesosMap, setPesosMap] = useState<RegistrosMap>({});
   const [taraMap, setTaraMap] = useState<Record<number, number>>({});
 
-  const isMobile = width < 768;
   const cardWidth = isMobile ? width * 0.9 : 400;
 
   const pesoActual = pesosMap[numCanal]?.toString() || peso;
@@ -190,7 +192,7 @@ export default function PesoCanal() {
                     key={`${p.nombre}-${idx}`}
                     style={[
                       styles.taraButton,
-                      { borderColor: activa ? colors.accent : '#aaa' },
+                      { borderColor: activa ? colors.accent : colors.disabled },
                       activa && { backgroundColor: colors.accent + '22' },
                     ]}
                     onPress={() => toggleTara(idx)}
@@ -198,9 +200,9 @@ export default function PesoCanal() {
                     <MaterialCommunityIcons
                       name={activa ? 'scale-balance' : 'scale-unbalanced'}
                       size={20}
-                      color={activa ? colors.accent : '#aaa'}
+                      color={activa ? colors.accent : colors.disabled}
                     />
-                    <Text style={[styles.taraButtonText, { color: activa ? colors.accent : '#aaa' }]}>
+                    <Text style={[styles.taraButtonText, { color: activa ? colors.accent : colors.disabled }]}>
                       {p.nombre} ({p.peso.toFixed(2)} kg)
                     </Text>
                   </TouchableOpacity>
@@ -218,23 +220,23 @@ export default function PesoCanal() {
             </TouchableOpacity>
 
             <TouchableOpacity 
-              style={[styles.navButton, { borderColor: numCanal >= minCanales ? '#ccc' : colors.accent }]}
+              style={[styles.navButton, { borderColor: numCanal >= minCanales ? colors.border : colors.accent }]}
               disabled={numCanal >= minCanales}
               onPress={handleNext}
             >
               <MaterialCommunityIcons 
                 name="arrow-right" 
                 size={28} 
-                color={numCanal >= minCanales ? '#ccc' : (peso ? colors.accent : '#ccc')} 
+                color={numCanal >= minCanales ? colors.border : (peso ? colors.accent : colors.border)} 
               />
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity 
-            style={[styles.finalizarButton, { backgroundColor: puedeFinalizar ? colors.accent : '#888' }]}
+            style={[styles.finalizarButton, { backgroundColor: puedeFinalizar ? colors.accent : colors.muted }]}
             onPress={puedeFinalizar ? handleFinalizar : undefined}
           >
-            <Text style={[styles.finalizarButtonText, { color: puedeFinalizar ? (isDark ? colors.background : colors.card) : '#ccc' }]}>
+            <Text style={[styles.finalizarButtonText, { color: puedeFinalizar ? (isDark ? colors.background : colors.card) : colors.border }]}>
               {puedeFinalizar ? 'Finalizar' : `Faltan ${canalesFaltantes} canales`}
             </Text>
           </TouchableOpacity>
@@ -242,30 +244,16 @@ export default function PesoCanal() {
       </View>
       </View>
 
-      <Modal visible={showFinalizarModal} transparent animationType="fade">
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>¿Finalizar Pesaje?</Text>
+      <AppModal visible={showFinalizarModal} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>¿Finalizar Pesaje?</Text>
 <Text style={[modalStyles.message, { color: colors.text }]}>
-              {conteoMostrar} canales pesados (mínimo: {minCanales})
-            </Text>
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity 
-                style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]}
-                onPress={() => setShowFinalizarModal(false)}
-              >
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: colors.accent }]}
-                onPress={confirmarFinalizar}
-              >
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Aceptar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          {conteoMostrar} canales pesados (mínimo: {minCanales})
+        </Text>
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowFinalizarModal(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Aceptar" onPress={confirmarFinalizar} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 }
@@ -396,12 +384,6 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     width: '80%',
     maxWidth: 300,
@@ -423,22 +405,5 @@ const modalStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: 16,
     width: '100%',
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    minWidth: 100,
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });

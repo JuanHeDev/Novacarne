@@ -1,13 +1,14 @@
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
 
 export default function ProveedorScreen() {
-  const { width } = useWindowDimensions();
+  const { width, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [nombreEmpresa, setNombreEmpresa] = useState('');
@@ -21,8 +22,6 @@ export default function ProveedorScreen() {
   const [alertMessage, setAlertMessage] = useState('');
   const [alertTipo, setAlertTipo] = useState<'success' | 'error' | 'info'>('info');
 
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const titleSize = isWeb ? 26 : isTablet ? 22 : 18;

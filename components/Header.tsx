@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import AlertModal from './AlertModal';
 import { supabase } from '../lib/supabase';
@@ -15,6 +16,9 @@ interface HeaderProps {
 export default function Header({ showBack, onBackPress }: HeaderProps) {
   const router = useRouter();
   const { isDark, toggleTheme, colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // Sin inset (web) se mantiene el valor original de 50px.
+  const topPad = insets.top ? insets.top + 8 : 50;
   const [showMenu, setShowMenu] = useState(false);
   const [userName, setUserName] = useState('');
   const [alertVisible, setAlertVisible] = useState(false);
@@ -28,7 +32,7 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
   }, []);
 
   return (
-    <View style={[showBack ? styles.header : styles.headerAbsolute]}>
+    <View style={[showBack ? [styles.header, { paddingTop: topPad }] : [styles.headerAbsolute, { top: topPad }]]}>
       {showBack && (
         <TouchableOpacity
           onPress={onBackPress || (() => router.back())}
@@ -76,7 +80,6 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
 const styles = StyleSheet.create({
   headerAbsolute: {
     position: 'absolute',
-    top: 50,
     right: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -87,7 +90,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 50,
     paddingHorizontal: 16,
     paddingBottom: 16,
     position: 'relative',

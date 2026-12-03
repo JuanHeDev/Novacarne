@@ -1,6 +1,9 @@
+import AppModal from '../../components/ui/AppModal';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -45,7 +48,7 @@ const formatFechaHora = (iso: string | null | undefined) => {
 };
 
 export default function ConsultaLotes() {
-  const { width } = useWindowDimensions();
+  const { width, isWeb, isTablet, isMobile } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [preliminares, setPreliminares] = useState<Preliminar[]>([]);
@@ -69,9 +72,6 @@ export default function ConsultaLotes() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
-  const isWeb = width >= 1024;
-  const isTablet = width >= 768 && width < 1024;
-  const isMobile = width < 768;
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
 
   const fetchPreliminares = async () => {
@@ -121,17 +121,17 @@ export default function ConsultaLotes() {
       <View style={styles.progresoContainer}>
         <View style={styles.progresoHeader}>
           <Text style={[styles.progresoLabel, { color: colors.text + '99' }]}>Canales capturados</Text>
-          <Text style={[styles.progresoValor, { color: completo ? '#4CAF50' : colors.accent }]}>
+          <Text style={[styles.progresoValor, { color: completo ? colors.success : colors.accent }]}>
             {capturados} / {esperados}
           </Text>
         </View>
         <View style={[styles.progresoBar, { backgroundColor: colors.accent + '22' }]}>
-          <View style={[styles.progresoFill, { width: `${pct}%`, backgroundColor: completo ? '#4CAF50' : colors.accent }]} />
+          <View style={[styles.progresoFill, { width: `${pct}%`, backgroundColor: completo ? colors.success : colors.accent }]} />
         </View>
         {completo && (
           <View style={styles.progresoCompletoRow}>
             <MaterialCommunityIcons name="check-circle" size={14} color="#4CAF50" />
-            <Text style={[styles.progresoCompleto, { color: '#4CAF50' }]}>Lote completo</Text>
+            <Text style={[styles.progresoCompleto, { color: colors.success }]}>Lote completo</Text>
           </View>
         )}
       </View>
@@ -256,7 +256,7 @@ export default function ConsultaLotes() {
             ) : preliminares.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="pig" size={48} color={colors.text + '44'} />
-                <Text style={{ color: '#888', textAlign: 'center', fontSize: 14, marginTop: 8 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 14, marginTop: 8 }}>
                   No hay lotes preliminares registrados.
                 </Text>
               </View>
@@ -353,7 +353,7 @@ export default function ConsultaLotes() {
             ) : entradas.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="inbox-arrow-down" size={48} color={colors.text + '44'} />
-                <Text style={{ color: '#888', textAlign: 'center', fontSize: 14, marginTop: 8 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 14, marginTop: 8 }}>
                   Este lote preliminar no tiene lotes de entrada registrados.
                 </Text>
               </View>
@@ -419,118 +419,80 @@ export default function ConsultaLotes() {
       </ScrollView>
 
       {/* ——— MODAL EDITAR CANALES ——— */}
-      <Modal visible={showEditarCanales} transparent animationType="fade" onRequestClose={() => setShowEditarCanales(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.content, { backgroundColor: colors.card, width: isMobile ? width * 0.92 : 480 }]}>
-            <Text style={[modalStyles.title, { color: colors.text }]}>Canales del lote</Text>
-            <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>
-              {editEntrada
-                ? `${editEntrada.proveedor || 'Sin proveedor'} · ${editEntrada.fecha_recepcion ? formatFechaHora(editEntrada.fecha_recepcion) : ''}`
-                : ''}
-            </Text>
+      <AppModal visible={showEditarCanales} onRequestClose={() => setShowEditarCanales(false)} width={isMobile ? width * 0.92 : 480} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Canales del lote</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>
+          {editEntrada
+            ? `${editEntrada.proveedor || 'Sin proveedor'} · ${editEntrada.fecha_recepcion ? formatFechaHora(editEntrada.fecha_recepcion) : ''}`
+            : ''}
+        </Text>
 
-            {cargandoPesos ? (
-              <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
-            ) : editPesos.length === 0 ? (
-              <Text style={{ color: '#888', textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
-                Este lote no tiene captura de canales registrada.
-              </Text>
-            ) : (
-              <>
-                {!editMode && (
-                  <TouchableOpacity
-                    style={[styles.modificarBtn, { backgroundColor: colors.accent }]}
-                    onPress={handleModificar}
-                    activeOpacity={0.7}
-                  >
-                    <MaterialCommunityIcons name="pencil" size={18} color="#fff" />
-                    <Text style={styles.modificarBtnText}>Modificar</Text>
-                  </TouchableOpacity>
-                )}
-
-                <ScrollView style={modalStyles.lista} contentContainerStyle={modalStyles.listaContent}>
-                  {editPesos.map(p => (
-                    <View key={p.num_canal} style={[styles.canalRow, { borderColor: editMode ? colors.accent : '#999' }]}>
-                      <Text style={[styles.canalLabel, { color: editMode ? colors.text : '#999' }]}>Canal {p.num_canal}</Text>
-                      <View style={[styles.canalInputContainer, { borderColor: editMode ? colors.accent : '#bbb' }, !editMode && styles.canalInputReadonly]}>
-                        <TextInput
-                          style={[styles.canalInput, { color: editMode ? colors.text : '#777', pointerEvents: editMode ? 'auto' : 'none' }]}
-                          value={p.peso}
-                          onChangeText={text => editMode && actualizarPeso(p.num_canal, filtrarPeso(text))}
-                          keyboardType="decimal-pad"
-                          placeholder="0.00"
-                          placeholderTextColor="#999"
-                          textAlign="center"
-                          editable={editMode}
-                        />
-                        <Text style={[styles.canalUnit, { color: editMode ? colors.text + '99' : '#999' }]}>kg</Text>
-                      </View>
-                    </View>
-                  ))}
-                </ScrollView>
-              </>
+        {cargandoPesos ? (
+          <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
+        ) : editPesos.length === 0 ? (
+          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
+            Este lote no tiene captura de canales registrada.
+          </Text>
+        ) : (
+          <>
+            {!editMode && (
+              <TouchableOpacity
+                style={[styles.modificarBtn, { backgroundColor: colors.accent }]}
+                onPress={handleModificar}
+                activeOpacity={0.7}
+              >
+                <MaterialCommunityIcons name="pencil" size={18} color="#fff" />
+                <Text style={styles.modificarBtnText}>Modificar</Text>
+              </TouchableOpacity>
             )}
 
-            <View style={modalStyles.buttons}>
-              {editMode ? (
-                <>
-                  <TouchableOpacity
-                    style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]}
-                    onPress={handleCancelarEdicion}
-                  >
-                    <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: editPesos.length > 0 ? colors.accent : '#888' }]}
-                    onPress={handleGuardarCanales}
-                    disabled={editPesos.length === 0}
-                  >
-                    <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Guardar cambios</Text>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <TouchableOpacity
-                  style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: colors.accent }]}
-                  onPress={() => setShowEditarCanales(false)}
-                >
-                  <Text style={[modalStyles.buttonText, { color: '#fff' }]}>Cerrar</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
+            <ScrollView style={modalStyles.lista} contentContainerStyle={modalStyles.listaContent}>
+              {editPesos.map(p => (
+                <View key={p.num_canal} style={[styles.canalRow, { borderColor: editMode ? colors.accent : colors.muted }]}>
+                  <Text style={[styles.canalLabel, { color: editMode ? colors.text : colors.muted }]}>Canal {p.num_canal}</Text>
+                  <View style={[styles.canalInputContainer, { borderColor: editMode ? colors.accent : '#bbb' }, !editMode && styles.canalInputReadonly]}>
+                    <TextInput
+                      style={[styles.canalInput, { color: editMode ? colors.text : '#777', pointerEvents: editMode ? 'auto' : 'none' }]}
+                      value={p.peso}
+                      onChangeText={text => editMode && actualizarPeso(p.num_canal, filtrarPeso(text))}
+                      keyboardType="decimal-pad"
+                      placeholder="0.00"
+                      placeholderTextColor="#999"
+                      textAlign="center"
+                      editable={editMode}
+                    />
+                    <Text style={[styles.canalUnit, { color: editMode ? colors.text + '99' : colors.muted }]}>kg</Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </>
+        )}
+
+        <View style={modalStyles.buttons}>
+          {editMode ? (
+            <>
+              <PrimaryButton variant="outline" label="Cancelar" onPress={handleCancelarEdicion} style={{ flex: 1 }} />
+              <PrimaryButton label="Guardar cambios" onPress={handleGuardarCanales} disabled={editPesos.length === 0} style={{ flex: 1 }} />
+            </>
+          ) : (
+            <PrimaryButton label="Cerrar" onPress={() => setShowEditarCanales(false)} style={{ flex: 1 }} />
+          )}
         </View>
-      </Modal>
+      </AppModal>
 
       {/* ——— MODAL CONFIRMACIÓN DE MODIFICACIÓN ——— */}
-      <Modal visible={showConfirmModal} transparent animationType="fade" onRequestClose={() => !guardandoCambios && setShowConfirmModal(false)}>
-        <View style={modalStyles.overlay}>
-          <View style={[modalStyles.confirmContent, { backgroundColor: colors.card }]}>
-            <MaterialCommunityIcons name="alert" size={44} color="#e67e22" />
-            <Text style={[modalStyles.title, { color: colors.text }]}>Modificar lote</Text>
-            <Text style={[modalStyles.message, { color: colors.text + 'cc' }]}>
-              Esta acción modificará la información del lote ¿Estás seguro?
-            </Text>
-            <View style={modalStyles.buttons}>
-              <TouchableOpacity
-                style={[modalStyles.button, modalStyles.buttonCancel, { borderColor: colors.accent }]}
-                onPress={() => setShowConfirmModal(false)}
-                disabled={guardandoCambios}
-              >
-                <Text style={[modalStyles.buttonText, { color: colors.accent }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[modalStyles.button, modalStyles.buttonAccept, { backgroundColor: guardandoCambios ? '#888' : colors.accent }]}
-                onPress={confirmarGuardarCanales}
-                disabled={guardandoCambios}
-              >
-                <Text style={[modalStyles.buttonText, { color: '#fff' }]}>
-                  {guardandoCambios ? 'Guardando...' : 'Sí, modificar'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      <AppModal visible={showConfirmModal} onRequestClose={() => !guardandoCambios && setShowConfirmModal(false)} style={modalStyles.confirmContent}>
+        <MaterialCommunityIcons name="alert" size={44} color="#e67e22" />
+        <Text style={[modalStyles.title, { color: colors.text }]}>Modificar lote</Text>
+        <Text style={[modalStyles.message, { color: colors.text + 'cc' }]}>
+          Esta acción modificará la información del lote ¿Estás seguro?
+        </Text>
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowConfirmModal(false)} disabled={guardandoCambios} style={{ flex: 1 }} />
+          <PrimaryButton label={guardandoCambios ? 'Guardando...' : 'Sí, modificar'} onPress={confirmarGuardarCanales} disabled={guardandoCambios} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
@@ -776,13 +738,6 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
   content: {
     borderRadius: 20,
     padding: 24,
@@ -827,21 +782,5 @@ const modalStyles = StyleSheet.create({
     gap: 12,
     width: '100%',
     marginTop: 8,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonCancel: {
-    borderWidth: 2,
-  },
-  buttonAccept: {
-    borderWidth: 0,
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: 'bold',
   },
 });

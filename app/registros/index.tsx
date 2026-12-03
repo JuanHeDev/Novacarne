@@ -1,16 +1,15 @@
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 
 export default function Registros() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
-  const isTablet = width >= 768 && width < 1024;
-  const isWeb = width >= 1024;
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const buttonIconSize = isWeb ? 48 : isTablet ? 40 : 36;
