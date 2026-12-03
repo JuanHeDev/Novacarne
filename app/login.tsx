@@ -56,7 +56,7 @@ export default function Login() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      <TouchableOpacity
+      <TouchableOpacity accessibilityLabel="Cambiar tema"
         style={[styles.themeButton, { backgroundColor: colors.accent, top: insets.top ? insets.top + 8 : 50 }]}
         onPress={toggleTheme}
       >
@@ -101,7 +101,7 @@ export default function Login() {
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
           />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+          <TouchableOpacity accessibilityLabel="Mostrar u ocultar contraseña" onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
             <MaterialCommunityIcons
               name={showPassword ? 'eye-off' : 'eye'}
               size={20}

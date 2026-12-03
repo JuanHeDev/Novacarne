@@ -252,12 +252,12 @@ export default function SucursalScreen() {
                 </View>
                 <View style={styles.sucursalAcciones}>
                   {s.deleted_at ? (
-                    <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#27ae6022' }]} onPress={() => handleRestaurar(s.id)}>
+                    <TouchableOpacity accessibilityLabel="Restaurar sucursal" style={[styles.accionBtn, { backgroundColor: '#27ae6022' }]} onPress={() => handleRestaurar(s.id)}>
                       <MaterialCommunityIcons name="restore" size={16} color="#27ae60" />
                     </TouchableOpacity>
                   ) : (
                     <>
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityLabel="Cambiar estado de la sucursal"
                         style={[styles.activoBtn, { backgroundColor: s.is_active ? '#2ecc7122' : '#e74c3c22' }]}
                         onPress={() => handleToggleActivo(s.id)}
                       >
@@ -267,10 +267,10 @@ export default function SucursalScreen() {
                           color={s.is_active ? colors.success : colors.danger}
                         />
                       </TouchableOpacity>
-                      <TouchableOpacity style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(s)}>
+                      <TouchableOpacity accessibilityLabel="Editar sucursal" style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(s)}>
                         <MaterialCommunityIcons name="pencil" size={16} color={colors.accent} />
                       </TouchableOpacity>
-                      <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(s.id)}>
+                      <TouchableOpacity accessibilityLabel="Eliminar sucursal" style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(s.id)}>
                         <MaterialCommunityIcons name="delete" size={16} color="#e74c3c" />
                       </TouchableOpacity>
                     </>

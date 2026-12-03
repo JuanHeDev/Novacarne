@@ -373,7 +373,7 @@ export default function ConsultaLotes() {
                         {new Date(e.fecha_recepcion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityLabel="Editar canales"
                       style={[styles.canalesBtn, { backgroundColor: colors.accent + '22' }]}
                       onPress={() => openEditarCanales(e)}
                       activeOpacity={0.7}
@@ -453,12 +453,12 @@ export default function ConsultaLotes() {
                   <Text style={[styles.canalLabel, { color: editMode ? colors.text : colors.muted }]}>Canal {p.num_canal}</Text>
                   <View style={[styles.canalInputContainer, { borderColor: editMode ? colors.accent : '#bbb' }, !editMode && styles.canalInputReadonly]}>
                     <TextInput
-                      style={[styles.canalInput, { color: editMode ? colors.text : '#777', pointerEvents: editMode ? 'auto' : 'none' }]}
+                      style={[styles.canalInput, { color: editMode ? colors.text : colors.muted, pointerEvents: editMode ? 'auto' : 'none' }]}
                       value={p.peso}
                       onChangeText={text => editMode && actualizarPeso(p.num_canal, filtrarPeso(text))}
                       keyboardType="decimal-pad"
                       placeholder="0.00"
-                      placeholderTextColor="#999"
+                      placeholderTextColor={colors.muted}
                       textAlign="center"
                       editable={editMode}
                     />

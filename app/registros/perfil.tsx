@@ -251,13 +251,13 @@ export default function PerfilScreen() {
             <TextInput
               style={{ flex: 1, color: colors.text, fontSize: fuentes.body }}
               placeholder="Contraseña"
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.muted}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
             />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <TouchableOpacity accessibilityLabel="Mostrar u ocultar contraseña" onPress={() => setShowPassword(!showPassword)}>
               <MaterialCommunityIcons name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.text + '99'} />
             </TouchableOpacity>
           </View>
@@ -320,10 +320,10 @@ export default function PerfilScreen() {
                   </Text>
                 </View>
                 <View style={styles.perfilAcciones}>
-                  <TouchableOpacity style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(p)}>
+                  <TouchableOpacity accessibilityLabel="Editar perfil" style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(p)}>
                     <MaterialCommunityIcons name="pencil" size={16} color={colors.accent} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => { setDeleteTarget(p); setDeleteConfirmVisible(true); }}>
+                  <TouchableOpacity accessibilityLabel="Eliminar perfil" style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => { setDeleteTarget(p); setDeleteConfirmVisible(true); }}>
                     <MaterialCommunityIcons name="delete" size={16} color="#e74c3c" />
                   </TouchableOpacity>
                 </View>

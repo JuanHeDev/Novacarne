@@ -121,7 +121,7 @@ export default function ProductoScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Nombre"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={nombre}
             onChangeText={setNombre}
           />

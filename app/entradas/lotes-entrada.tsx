@@ -241,7 +241,7 @@ export default function LotesEntrada() {
             <TextInput
               style={[styles.notesInput, { borderColor: colors.accent, color: colors.text }]}
               placeholder="Agregar notas..."
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.muted}
               value={notas}
               onChangeText={setNotas}
               multiline

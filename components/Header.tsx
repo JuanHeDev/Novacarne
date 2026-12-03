@@ -35,7 +35,7 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
   return (
     <View style={[showBack ? [styles.header, { paddingTop: topPad }] : [styles.headerAbsolute, { top: topPad }]]}>
       {showBack && (
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Volver atrás"
           onPress={onBackPress || (() => router.back())}
           style={[styles.backButton, { backgroundColor: colors.accent }]}
         >
@@ -44,14 +44,14 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
       )}
       <View style={[styles.headerRight, !showBack && { marginLeft: 'auto' }]}>
         {showBack && (
-          <TouchableOpacity style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={() => router.replace('/')}>
+          <TouchableOpacity accessibilityLabel="Ir al inicio" style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={() => router.replace('/')}>
             <MaterialCommunityIcons name="home" size={24} color="#fff" />
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={toggleTheme}>
+        <TouchableOpacity accessibilityLabel="Cambiar tema" style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={toggleTheme}>
           <MaterialCommunityIcons name={isDark ? 'weather-night' : 'white-balance-sunny'} size={24} color="#fff" />
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={() => setShowMenu(!showMenu)}>
+        <TouchableOpacity accessibilityLabel="Abrir menú de usuario" style={[styles.iconButton, { backgroundColor: colors.accent }]} onPress={() => setShowMenu(!showMenu)}>
           <MaterialCommunityIcons name="account" size={24} color="#fff" />
         </TouchableOpacity>
         {showMenu && (

@@ -85,7 +85,7 @@ export default function ProveedorScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Nombre de la empresa"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={nombreEmpresa}
             onChangeText={setNombreEmpresa}
           />
@@ -93,7 +93,7 @@ export default function ProveedorScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Nombre de contacto"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={contactoNombre}
             onChangeText={setContactoNombre}
           />
@@ -101,7 +101,7 @@ export default function ProveedorScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="RFC"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={rfc}
             onChangeText={text => setRfc(text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
             autoCapitalize="characters"
@@ -110,7 +110,7 @@ export default function ProveedorScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Teléfono"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={telefono}
             onChangeText={text => setTelefono(text.replace(/[^0-9+() -]/g, ''))}
             keyboardType="phone-pad"
@@ -119,7 +119,7 @@ export default function ProveedorScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Categoría"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={categoria}
             onChangeText={setCategoria}
           />

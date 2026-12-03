@@ -282,10 +282,10 @@ export default function Despiece() {
               </Text>
             </View>
             <View style={styles.registroAcciones}>
-              <TouchableOpacity style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => handleModificar(r)}>
+              <TouchableOpacity accessibilityLabel="Modificar registro" style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => handleModificar(r)}>
                 <MaterialCommunityIcons name="pencil" size={16} color={colors.accent} />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(r.id)}>
+              <TouchableOpacity accessibilityLabel="Eliminar registro" style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(r.id)}>
                 <MaterialCommunityIcons name="delete" size={16} color="#e74c3c" />
               </TouchableOpacity>
             </View>
@@ -312,7 +312,7 @@ export default function Despiece() {
             {renderPasoNumero(3, 'Tara')}
           </View>
           {step !== 'categoria' && (
-            <TouchableOpacity style={[styles.volverBtn, { borderColor: colors.accent + '44', backgroundColor: colors.accent + '15' }]} onPress={volverPaso}>
+            <TouchableOpacity accessibilityLabel="Volver al paso anterior" style={[styles.volverBtn, { borderColor: colors.accent + '44', backgroundColor: colors.accent + '15' }]} onPress={volverPaso}>
               <MaterialCommunityIcons name="arrow-left" size={24} color={colors.accent} />
             </TouchableOpacity>
           )}
@@ -378,7 +378,7 @@ export default function Despiece() {
                   <TextInput
                     style={[styles.pesoInput, { borderColor: colors.accent, color: colors.text }]}
                     placeholder="0.000"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
                     value={peso}
                     onChangeText={t => setPeso(t.replace(/[^0-9.]/g, ''))}
@@ -444,7 +444,7 @@ export default function Despiece() {
                       <TextInput
                         style={[styles.pesoInput, { borderColor: colors.accent, color: colors.text }]}
                         placeholder="0.000"
-                        placeholderTextColor="#888"
+                        placeholderTextColor={colors.muted}
                         keyboardType="decimal-pad"
                         value={taraEspecialPeso}
                         onChangeText={t => setTaraEspecialPeso(t.replace(/[^0-9.]/g, ''))}
@@ -455,7 +455,7 @@ export default function Despiece() {
                   <TextInput
                     style={[styles.pesoInput, { borderColor: colors.accent, color: colors.text }]}
                     placeholder="0"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
                     value={taraCantidad}
                     onChangeText={t => setTaraCantidad(t.replace(/[^0-9.]/g, ''))}

@@ -155,7 +155,7 @@ export default function PesoCanal() {
                 <TextInput
                   style={[styles.inputPeso, { color: colors.text }]}
                   placeholder="0.00"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={colors.muted}
                   value={pesoActual}
                   onChangeText={(text) => {
                     const filtered = text.replace(/[^0-9.]/g, '');
@@ -213,14 +213,14 @@ export default function PesoCanal() {
           )}
 
           <View style={styles.navButtons}>
-            <TouchableOpacity 
+            <TouchableOpacity accessibilityLabel="Canal anterior" 
               style={[styles.navButton, { borderColor: colors.accent }]}
               onPress={handlePrev}
             >
               <MaterialCommunityIcons name="arrow-left" size={28} color={colors.accent} />
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity accessibilityLabel="Canal siguiente" 
               style={[styles.navButton, { borderColor: numCanal >= minCanales ? colors.border : colors.accent }]}
               disabled={numCanal >= minCanales}
               onPress={handleNext}

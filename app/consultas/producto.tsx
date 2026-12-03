@@ -210,7 +210,7 @@ export default function ConsultaProductos() {
               <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text} />
             </TouchableOpacity>
             {filtroCategoria !== '' && (
-              <TouchableOpacity onPress={() => setFiltroCategoria('')}>
+              <TouchableOpacity accessibilityLabel="Quitar filtro de categoría" onPress={() => setFiltroCategoria('')}>
                 <MaterialCommunityIcons name="close-circle" size={20} color={colors.accent} />
               </TouchableOpacity>
             )}
@@ -269,15 +269,15 @@ export default function ConsultaProductos() {
                     {esAdmin && (
                     <View style={styles.productoAcciones}>
                       {p.deleted_at ? (
-                        <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#27ae6022' }]} onPress={() => handleRestaurar(p.id)}>
+                        <TouchableOpacity accessibilityLabel="Restaurar producto" style={[styles.accionBtn, { backgroundColor: '#27ae6022' }]} onPress={() => handleRestaurar(p.id)}>
                           <MaterialCommunityIcons name="restore" size={18} color="#27ae60" />
                         </TouchableOpacity>
                       ) : (
                         <>
-                          <TouchableOpacity style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(p)}>
+                          <TouchableOpacity accessibilityLabel="Editar producto" style={[styles.accionBtn, { backgroundColor: colors.accent + '22' }]} onPress={() => openEdit(p)}>
                             <MaterialCommunityIcons name="pencil" size={18} color={colors.accent} />
                           </TouchableOpacity>
-                          <TouchableOpacity style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(p.id)}>
+                          <TouchableOpacity accessibilityLabel="Eliminar producto" style={[styles.accionBtn, { backgroundColor: '#e74c3c22' }]} onPress={() => handleEliminar(p.id)}>
                             <MaterialCommunityIcons name="delete" size={18} color="#e74c3c" />
                           </TouchableOpacity>
                         </>

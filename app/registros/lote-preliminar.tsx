@@ -105,7 +105,7 @@ export default function LotePreliminarScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Cantidad Cerdos Pie"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={cantidadCerdos}
             onChangeText={text => setCantidadCerdos(text.replace(/[^0-9]/g, '').slice(0, 2))}
             keyboardType="number-pad"
@@ -113,7 +113,7 @@ export default function LotePreliminarScreen() {
           <TextInput
             style={[styles.input, { borderColor: colors.accent, color: colors.text }]}
             placeholder="Peso Total Granja"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={pesoTotalGranja}
             onChangeText={text => {
               const cleaned = text.replace(/[^0-9.]/g, '');
@@ -134,7 +134,7 @@ export default function LotePreliminarScreen() {
             <TextInput
               style={[styles.inputInner, { color: colors.text }]}
               placeholder="Costo Unitario"
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.muted}
               value={costoUnitario}
               onChangeText={text => setCostoUnitario(text.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
               keyboardType="decimal-pad"
