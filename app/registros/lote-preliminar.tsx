@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
 
 export default function LotePreliminarScreen() {
   const { width, isWeb, isTablet } = useBreakpoint();
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 4,
-    fontSize: 22,
+    fontSize: fuentes.title,
   },
   cardImage: {
     width: 160,
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
   inputWithIcon: {
     flexDirection: 'row',
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   inputInner: {
     flex: 1,
     height: '100%',
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
   primaryBtn: {
     flexDirection: 'row',
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });

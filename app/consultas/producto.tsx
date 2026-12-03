@@ -11,6 +11,8 @@ import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 const categorias = ['Carnes', 'Embutidos', 'Limpieza', 'Empaque', 'Otros'];
 const unidades = ['kg', 'pzas'];
@@ -60,7 +62,7 @@ export default function ConsultaProductos() {
 
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
-  const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
+  const titleSize = useTipografia().heading;
 
   const fetchProductos = async () => {
     setCargando(true);
@@ -202,7 +204,7 @@ export default function ConsultaProductos() {
               style={[styles.filtroDropdown, { borderColor: colors.accent }]}
               onPress={() => { setPickerItems(categorias); setPickerTitle('Filtrar por categoría'); setPickerTarget('filtro'); setPickerVisible(true); }}
             >
-              <Text style={[filtroCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 14 }]}>
+              <Text style={[filtroCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.small }]}>
                 {filtroCategoria || 'Todas las categorías'}
               </Text>
               <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text} />
@@ -227,7 +229,7 @@ export default function ConsultaProductos() {
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : productosVisibles.length === 0 ? (
-            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               {productos.length === 0
                 ? 'No hay productos registrados.'
                 : 'No hay productos que coincidan con los filtros.'}
@@ -330,7 +332,7 @@ export default function ConsultaProductos() {
         >
           <View style={styles.dropdownLeft}>
             <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
-            <Text style={[editCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+            <Text style={[editCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
               {editCategoria || 'Categoría'}
             </Text>
           </View>
@@ -344,7 +346,7 @@ export default function ConsultaProductos() {
         >
           <View style={styles.dropdownLeft}>
             <MaterialCommunityIcons name="scale-balance" size={20} color={colors.accent} />
-            <Text style={[editUnidad ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+            <Text style={[editUnidad ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
               {editUnidad || 'Unidad'}
             </Text>
           </View>
@@ -449,7 +451,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   switchLabel: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '500',
   },
   switchInner: {
@@ -458,7 +460,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   switchValue: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
     minWidth: 24,
   },
@@ -470,7 +472,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   filtroLabel: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   filtroDropdown: {
@@ -500,7 +502,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   productoNombre: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '700',
     marginBottom: 8,
   },
@@ -518,7 +520,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '600',
   },
   productoCardFooter: {
@@ -529,11 +531,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   precioLabel: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '500',
   },
   precioValor: {
-    fontSize: 18,
+    fontSize: fuentes.heading,
     fontWeight: 'bold',
   },
   productoAcciones: {
@@ -564,11 +566,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   paginadorText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   paginadorInfo: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
 });
@@ -583,16 +585,16 @@ const modalStyles = StyleSheet.create({
     width: '90%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     marginBottom: 8,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
     alignSelf: 'flex-start',
     marginTop: 4,
@@ -614,7 +616,7 @@ const modalStyles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   pickerItemText: {
-    fontSize: 17,
+    fontSize: fuentes.bodyLg,
     fontWeight: '500',
   },
   pickerCancel: {
@@ -624,7 +626,7 @@ const modalStyles = StyleSheet.create({
     marginTop: 8,
   },
   pickerCancelText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '600',
   },
 });

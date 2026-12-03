@@ -7,6 +7,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import AlertModal from './AlertModal';
 import { supabase } from '../lib/supabase';
 import { getPerfil } from '../lib/perfil';
+import { fuentes } from '../lib/tipografia';
 
 interface HeaderProps {
   showBack?: boolean;
@@ -132,7 +133,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   profileEmail: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '500',
     flexShrink: 1,
   },
@@ -147,6 +148,6 @@ const styles = StyleSheet.create({
   },
   menuItemText: {
     marginLeft: 8,
-    fontSize: 14,
+    fontSize: fuentes.small,
   },
 });

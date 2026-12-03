@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 export default function Consultas() {
   const router = useRouter();
@@ -13,7 +15,7 @@ export default function Consultas() {
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const buttonIconSize = isWeb ? 48 : isTablet ? 40 : 36;
-  const titleSize = isWeb ? 28 : isTablet ? 24 : 20;
+  const titleSize = useTipografia().title;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -72,7 +74,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   optionText: {
-    fontSize: 18,
+    fontSize: fuentes.heading,
     fontWeight: '600',
   },
 });

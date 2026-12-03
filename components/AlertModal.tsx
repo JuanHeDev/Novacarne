@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Animated, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
+import { fuentes } from '../lib/tipografia';
 
 type AlertTipo = 'success' | 'error' | 'info';
 
@@ -85,12 +86,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontSize: 18,
+    fontSize: fuentes.heading,
     fontWeight: 'bold',
     marginBottom: 12,
   },
   message: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 22,
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '600',
   },
 });

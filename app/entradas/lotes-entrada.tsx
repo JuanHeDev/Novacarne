@@ -12,6 +12,7 @@ import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
 import { getPerfil } from '../../lib/perfil';
+import { fuentes } from '../../lib/tipografia';
 
 const PROVEEDOR_FIJO = 'Rastro Delta';
 
@@ -270,7 +271,7 @@ export default function LotesEntrada() {
         {cargandoOpciones ? (
           <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
         ) : preliminares.length === 0 ? (
-          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
+          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: fuentes.small }}>
             No hay lotes preliminares registrados hoy ni ayer.
           </Text>
         ) : (
@@ -367,7 +368,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   title: {
-    fontSize: 22,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 24,
   },
@@ -396,12 +397,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dataLabel: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '600',
     marginBottom: 4,
   },
   dataValue: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
   },
   notesContainer: {
@@ -420,7 +421,7 @@ const styles = StyleSheet.create({
     marginLeft: 0,
   },
   dropdownText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
   },
   dropdownLocked: {
     backgroundColor: 'rgba(128,128,128,0.1)',
@@ -440,7 +441,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   dropdownItemText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
   },
   notesInput: {
     borderWidth: 1,
@@ -458,7 +459,7 @@ const styles = StyleSheet.create({
     marginTop: 100,
   },
   acceptButtonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });
@@ -472,17 +473,17 @@ const modalStyles = StyleSheet.create({
     maxHeight: '85%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     marginBottom: 8,
     textAlign: 'center',
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
     alignSelf: 'flex-start',
     marginTop: 12,
@@ -500,11 +501,11 @@ const modalStyles = StyleSheet.create({
     flex: 1,
   },
   optionTitle: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '600',
   },
   optionDetail: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     marginTop: 2,
   },
   buttons: {

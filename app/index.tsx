@@ -7,6 +7,8 @@ import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 
 import { useTheme } from '../contexts/ThemeContext';
 import Header from '../components/Header';
 import { getPerfil } from '../lib/perfil';
+import { fuentes } from '../lib/tipografia';
+import { useTipografia } from '../hooks/useTipografia';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -37,7 +39,7 @@ export default function Index() {
   const cardWidth = isWeb ? 560 : isTablet ? 480 : width * 0.92;
   const cardPadding = isWeb ? 40 : isTablet ? 32 : 28;
   const logoSize = isWeb ? 150 : isTablet ? 120 : 110;
-  const fontSize = isWeb ? 30 : isTablet ? 26 : 22;
+  const fontSize = useTipografia().display;
   const buttonIconSize = isWeb ? 42 : isTablet ? 36 : 32;
 
   return (
@@ -132,14 +134,14 @@ logoImage: {
     paddingHorizontal: 20,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: fuentes.heading,
     fontWeight: 'bold',
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   buttonLabel: {
     fontWeight: '500',
-    fontSize: 13,
+    fontSize: fuentes.small,
   },
   buttonsRow: {
     flexDirection: 'row',

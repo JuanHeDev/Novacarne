@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import { supabase } from '../lib/supabase';
 import AlertModal from '../components/AlertModal';
+import { fuentes } from '../lib/tipografia';
 
 export default function Login() {
   const router = useRouter();
@@ -159,12 +160,12 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    fontSize: 24,
+    fontSize: fuentes.display,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     marginBottom: 28,
   },
   inputContainer: {
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
   },
   eyeIcon: {
     padding: 4,
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   loginButtonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });

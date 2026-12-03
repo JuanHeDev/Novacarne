@@ -6,6 +6,8 @@ import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 export default function ProveedorScreen() {
   const { width, isTablet, isWeb } = useBreakpoint();
@@ -24,7 +26,7 @@ export default function ProveedorScreen() {
 
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
-  const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
+  const titleSize = useTipografia().heading;
 
   const handleRegistrar = async () => {
     if (!nombreEmpresa.trim()) {
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
   primaryBtn: {
     flexDirection: 'row',
@@ -177,7 +179,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });

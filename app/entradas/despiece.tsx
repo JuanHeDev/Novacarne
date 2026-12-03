@@ -10,6 +10,8 @@ import { useEntradas } from '../../contexts/EntradasContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 interface ProductoDespiece {
   id: string;
@@ -99,7 +101,7 @@ export default function Despiece() {
   const catItemWidth = isMobile ? '47%' : isTablet ? '30%' : '22%';
   const corteItemWidth = isMobile ? '47%' : isTablet ? '30%' : '30%';
   const pasoLineWidth = isWeb ? 60 : isTablet ? 50 : 30;
-  const titleSize = isWeb ? 32 : isTablet ? 28 : 24;
+  const titleSize = useTipografia().display;
   const cardPadding = isWeb ? 32 : isTablet ? 28 : 20;
 
   const categorias = Array.from(new Set(productos.map(p => p.sub_categoria?.trim()).filter(Boolean) as string[])).sort();
@@ -321,7 +323,7 @@ export default function Despiece() {
               {cargandoProductos ? (
                 <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
               ) : categorias.length === 0 ? (
-                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
                   No hay subcategorías disponibles.
                 </Text>
               ) : (
@@ -346,14 +348,14 @@ export default function Despiece() {
               <Text style={[styles.stepTitle, { color: colors.text }]}>{editId ? 'Modificar' : 'Nuevo'} registro</Text>
               {categoria && (
                 <View style={styles.categoriaBadge}>
-                  <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 13 }}>{categoria}</Text>
+                  <Text style={{ color: colors.accent, fontWeight: '600', fontSize: fuentes.small }}>{categoria}</Text>
                 </View>
               )}
               <Text style={[styles.sectionLabel, { color: colors.text + 'aa' }]}>Selecciona el corte</Text>
               {cargandoProductos ? (
                 <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
               ) : cortes.length === 0 ? (
-                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
                   No hay productos registrados en esta categoría.
                 </Text>
               ) : (
@@ -399,7 +401,7 @@ export default function Despiece() {
             <View style={styles.stepContent}>
               <Text style={[styles.stepTitle, { color: colors.text }]}>¿Aplicar tara?</Text>
               <View style={styles.categoriaBadge}>
-                <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 13 }}>{categoria} · {corte} · {peso}kg</Text>
+                <Text style={{ color: colors.accent, fontWeight: '600', fontSize: fuentes.small }}>{categoria} · {corte} · {peso}kg</Text>
               </View>
               {aplicaTara === null ? (
                 <View style={styles.taraButtons}>
@@ -542,18 +544,18 @@ const styles = StyleSheet.create({
   mainCard: { borderRadius: 20, padding: 24, marginBottom: 16,elevation: 4, boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' },
   pasosRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   paso: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, borderWidth: 2 },
-  pasoNum: { fontSize: 14, fontWeight: 'bold', marginRight: 6 },
-  pasoLabel: { fontSize: 13 },
+  pasoNum: { fontSize: fuentes.small, fontWeight: 'bold', marginRight: 6 },
+  pasoLabel: { fontSize: fuentes.small },
   pasoLinea: { width: 40, borderBottomWidth: 2, marginHorizontal: 8 },
   stepContent: { },
-  stepTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
-  sectionLabel: { fontSize: 14, fontWeight: '500', marginBottom: 8 },
+  stepTitle: { fontSize: fuentes.title, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  sectionLabel: { fontSize: fuentes.small, fontWeight: '500', marginBottom: 8 },
   categoriasGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   categoriaCard: {
     paddingVertical: 20, paddingHorizontal: 16, borderRadius: 14,
     alignItems: 'center', borderWidth: 2, marginBottom: 4,
   },
-  categoriaText: { fontSize: 14, fontWeight: '600', marginTop: 8, textAlign: 'center' },
+  categoriaText: { fontSize: fuentes.small, fontWeight: '600', marginTop: 8, textAlign: 'center' },
   categoriaBadge: {
     alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 6,
     borderRadius: 20, marginBottom: 16,
@@ -563,21 +565,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14, paddingHorizontal: 12, borderRadius: 12,
     alignItems: 'center', borderWidth: 2, flexDirection: 'row', gap: 10,
   },
-  corteName: { fontSize: 14, fontWeight: '600' },
+  corteName: { fontSize: fuentes.small, fontWeight: '600' },
   pesoContainer: { marginTop: 16 },
   pesoInput: {
     width: '100%', height: 50, borderWidth: 1, borderRadius: 12,
-    paddingHorizontal: 16, fontSize: 20, fontWeight: 'bold', textAlign: 'center',
+    paddingHorizontal: 16, fontSize: fuentes.title, fontWeight: 'bold', textAlign: 'center',
     marginBottom: 12,
   },
   stepButtons: { flexDirection: 'row', gap: 12, justifyContent: 'flex-end' },
   secondaryBtn: { paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, borderWidth: 2 },
-  secondaryBtnText: { fontSize: 15, fontWeight: '600' },
+  secondaryBtnText: { fontSize: fuentes.body, fontWeight: '600' },
   primaryBtn: { paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  primaryBtnText: { color: '#fff', fontSize: fuentes.body, fontWeight: '600' },
   taraButtons: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
   taraChoiceBtn: { width: 120, paddingVertical: 20, borderRadius: 16, alignItems: 'center' },
-  taraChoiceText: { color: '#fff', fontSize: 18, fontWeight: 'bold', marginTop: 4 },
+  taraChoiceText: { color: '#fff', fontSize: fuentes.heading, fontWeight: 'bold', marginTop: 4 },
   taraPanel: { marginTop: 12 },
   taraGrid: {
     flexDirection: 'row',
@@ -595,25 +597,25 @@ const styles = StyleSheet.create({
     padding: 6,
     gap: 4,
   },
-  taraItemName: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  taraItemPeso: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
+  taraItemName: { fontSize: fuentes.caption, fontWeight: '600', textAlign: 'center' },
+  taraItemPeso: { fontSize: fuentes.caption, fontWeight: '600', textAlign: 'center' },
   registrosCard: { borderRadius: 20, padding: 20, marginBottom: 16, elevation: 2, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.15)' },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', marginBottom: 12 },
+  sectionTitle: { fontSize: fuentes.bodyLg, fontWeight: 'bold', marginBottom: 12 },
   registroRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, paddingVertical: 10 },
   registroInfo: { flex: 1 },
-  registroCorte: { fontSize: 15, fontWeight: '600' },
-  registroDetalle: { fontSize: 12, marginTop: 2 },
+  registroCorte: { fontSize: fuentes.body, fontWeight: '600' },
+  registroDetalle: { fontSize: fuentes.caption, marginTop: 2 },
   registroAcciones: { flexDirection: 'row', gap: 8 },
   accionBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   finalizarBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, paddingHorizontal: 24, borderRadius: 14, gap: 8, width: '100%' },
-  finalizarBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  finalizarBtnText: { color: '#fff', fontSize: fuentes.bodyLg, fontWeight: 'bold' },
   modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', zIndex: 1000 },
   modalContent: { borderRadius: 20, padding: 24, maxHeight: '80%' },
-  modalTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 8 },
-  modalSubtitle: { fontSize: 14, marginBottom: 16 },
+  modalTitle: { fontSize: fuentes.title, fontWeight: 'bold', marginBottom: 8 },
+  modalSubtitle: { fontSize: fuentes.small, marginBottom: 16 },
   modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
   modalBtn: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
   modalBtnCancel: { borderWidth: 1, borderColor: '#ddd' },
   modalBtnConfirm: {},
-  modalBtnText: { fontSize: 15, fontWeight: '600' },
+  modalBtnText: { fontSize: fuentes.body, fontWeight: '600' },
 });

@@ -10,6 +10,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 interface Sucursal {
   id: string;
@@ -42,7 +44,7 @@ export default function SucursalScreen() {
 
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
-  const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
+  const titleSize = useTipografia().heading;
 
   const fetchSucursales = async () => {
     setCargando(true);
@@ -231,7 +233,7 @@ export default function SucursalScreen() {
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : sucursales.filter(s => mostrarEliminados || !s.deleted_at).length === 0 ? (
-            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               {sucursales.length === 0
                 ? 'No hay sucursales registradas aún.'
                 : 'No hay sucursales que coincidan con los filtros.'}
@@ -243,7 +245,7 @@ export default function SucursalScreen() {
                   <Text style={[styles.sucursalNombre, { color: colors.text }]}>
                     {s.nombre}
                     {s.deleted_at ? (
-                      <Text style={{ color: colors.danger, fontSize: 12, fontWeight: 'normal' }}> (Eliminado)</Text>
+                      <Text style={{ color: colors.danger, fontSize: fuentes.caption, fontWeight: 'normal' }}> (Eliminado)</Text>
                     ) : null}
                   </Text>
                   <Text style={[styles.sucursalDetalle, { color: colors.text + '99' }]}>{s.dirección} · {s.telefono}</Text>
@@ -349,7 +351,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
   sucursalRow: {
@@ -363,11 +365,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sucursalNombre: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '600',
   },
   sucursalDetalle: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     marginTop: 2,
   },
   sucursalAcciones: {
@@ -396,7 +398,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   filtroLabel: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
 });
@@ -411,16 +413,16 @@ const modalStyles = StyleSheet.create({
     width: '90%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     marginBottom: 8,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
     alignSelf: 'flex-start',
     marginTop: 4,

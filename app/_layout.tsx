@@ -9,6 +9,7 @@ import { EntradasProvider } from '../contexts/EntradasContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { invalidatePerfil } from '../lib/perfil';
 import { supabase } from '../lib/supabase';
+import { fuentes } from '../lib/tipografia';
 
 const TIEMPO_SPLASH = 1000;
 
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   },
   splashText: {
     marginTop: 20,
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '600',
   },
 });

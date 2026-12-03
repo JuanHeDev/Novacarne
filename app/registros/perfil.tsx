@@ -10,6 +10,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 const roles = ['administrador', 'cajero', 'tablajero'];
 
@@ -63,7 +65,7 @@ export default function PerfilScreen() {
 
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
-  const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
+  const titleSize = useTipografia().heading;
 
   const init = async () => {
     setCargando(true);
@@ -247,7 +249,7 @@ export default function PerfilScreen() {
 
           <View style={[styles.input, { borderColor: colors.accent, flexDirection: 'row', alignItems: 'center', paddingRight: 10 }]}>
             <TextInput
-              style={{ flex: 1, color: colors.text, fontSize: 15 }}
+              style={{ flex: 1, color: colors.text, fontSize: fuentes.body }}
               placeholder="Contraseña"
               placeholderTextColor="#888"
               value={password}
@@ -266,7 +268,7 @@ export default function PerfilScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="badge-account" size={20} color={colors.accent} />
-              <Text style={[rol ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              <Text style={[rol ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
                 {rol || 'Rol'}
               </Text>
             </View>
@@ -285,7 +287,7 @@ export default function PerfilScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="store" size={20} color={colors.accent} />
-              <Text style={[sucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              <Text style={[sucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
                 {sucursales.find(s => s.id === sucursalId)?.nombre || 'Sucursal'}
               </Text>
             </View>
@@ -305,7 +307,7 @@ export default function PerfilScreen() {
           {cargando ? (
             <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
           ) : perfiles.length === 0 ? (
-            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               No hay perfiles registrados aún.
             </Text>
           ) : (
@@ -350,7 +352,7 @@ export default function PerfilScreen() {
         >
           <View style={styles.dropdownLeft}>
             <MaterialCommunityIcons name="badge-account" size={20} color={colors.accent} />
-            <Text style={[editRol ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+            <Text style={[editRol ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
               {editRol || 'Rol'}
             </Text>
           </View>
@@ -370,7 +372,7 @@ export default function PerfilScreen() {
         >
           <View style={styles.dropdownLeft}>
             <MaterialCommunityIcons name="store" size={20} color={colors.accent} />
-            <Text style={[editSucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+            <Text style={[editSucursalId ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
               {sucursales.find(s => s.id === editSucursalId)?.nombre || 'Sucursal'}
             </Text>
           </View>
@@ -387,7 +389,7 @@ export default function PerfilScreen() {
       <AppModal visible={deleteConfirmVisible} onRequestClose={() => setDeleteConfirmVisible(false)} width={isMobile ? width * 0.9 : 400} style={modalStyles.content}>
         <MaterialCommunityIcons name="alert-circle" size={48} color="#e74c3c" />
         <Text style={[modalStyles.title, { color: colors.text, marginTop: 8 }]}>Eliminar perfil</Text>
-        <Text style={{ color: colors.text + '99', textAlign: 'center', fontSize: 14 }}>
+        <Text style={{ color: colors.text + '99', textAlign: 'center', fontSize: fuentes.small }}>
           ¿Estás seguro de eliminar a {deleteTarget?.nombre_completo}?
         </Text>
         <View style={modalStyles.buttons}>
@@ -473,7 +475,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
   perfilRow: {
@@ -487,11 +489,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   perfilNombre: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '600',
   },
   perfilDetalle: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     marginTop: 2,
   },
   perfilAcciones: {
@@ -511,7 +513,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
 });
 
@@ -525,16 +527,16 @@ const modalStyles = StyleSheet.create({
     width: '90%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     marginBottom: 8,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
     alignSelf: 'flex-start',
     marginTop: 4,
@@ -555,7 +557,7 @@ const modalStyles = StyleSheet.create({
     borderWidth: 0,
   },
   buttonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
   pickerContent: {
@@ -569,7 +571,7 @@ const modalStyles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   pickerItemText: {
-    fontSize: 17,
+    fontSize: fuentes.bodyLg,
     fontWeight: '500',
   },
   pickerCancel: {
@@ -579,7 +581,7 @@ const modalStyles = StyleSheet.create({
     marginTop: 8,
   },
   pickerCancelText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '600',
   },
 });

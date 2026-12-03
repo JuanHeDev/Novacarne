@@ -10,6 +10,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import { useCanal, type PesoRegistro } from '../../contexts/CanalContext';
 import { useEntradas } from '../../contexts/EntradasContext';
+import { fuentes } from '../../lib/tipografia';
 
 type RegistrosMap = Record<number, number>;
 
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 22,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 8,
   },
@@ -301,14 +302,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   label: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontFamily: 'Montserrat',
     fontWeight: '700',
     marginBottom: 4,
     textAlign: 'center',
   },
   numCanal: {
-    fontSize: 24,
+    fontSize: fuentes.display,
     fontFamily: 'Montserrat',
     fontWeight: '700',
     textAlign: 'center',
@@ -326,7 +327,7 @@ const styles = StyleSheet.create({
   },
   inputPeso: {
     flex: 1,
-    fontSize: 24,
+    fontSize: fuentes.display,
     fontFamily: 'Montserrat',
     fontWeight: '700',
     textAlign: 'center',
@@ -337,7 +338,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   taraResumenText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '700',
   },
   taraSection: {
@@ -355,7 +356,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   taraButtonText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   navButtons: {
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   finalizarButtonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });
@@ -392,12 +393,12 @@ const modalStyles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 12,
   },
   message: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     marginBottom: 24,
     textAlign: 'center',
   },

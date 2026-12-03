@@ -1,5 +1,6 @@
 import { StyleProp, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
+import { fuentes } from '../../lib/tipografia';
 
 type PrimaryButtonProps = {
   label: string;
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });

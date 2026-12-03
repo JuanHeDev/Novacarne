@@ -1,5 +1,6 @@
 import { StyleSheet, TextInput, TextInputProps } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
+import { fuentes } from '../../lib/tipografia';
 
 // Input de formularios con el borde de acento del tema. Acepta cualquier prop de TextInput.
 export default function AppTextField({ style, ...props }: TextInputProps) {
@@ -20,6 +21,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
 });

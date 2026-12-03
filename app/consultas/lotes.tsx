@@ -8,6 +8,7 @@ import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
 
 interface Preliminar {
   id: string;
@@ -256,7 +257,7 @@ export default function ConsultaLotes() {
             ) : preliminares.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="pig" size={48} color={colors.text + '44'} />
-                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 14, marginTop: 8 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: fuentes.small, marginTop: 8 }}>
                   No hay lotes preliminares registrados.
                 </Text>
               </View>
@@ -353,7 +354,7 @@ export default function ConsultaLotes() {
             ) : entradas.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="inbox-arrow-down" size={48} color={colors.text + '44'} />
-                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 14, marginTop: 8 }}>
+                <Text style={{ color: colors.muted, textAlign: 'center', fontSize: fuentes.small, marginTop: 8 }}>
                   Este lote preliminar no tiene lotes de entrada registrados.
                 </Text>
               </View>
@@ -430,7 +431,7 @@ export default function ConsultaLotes() {
         {cargandoPesos ? (
           <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
         ) : editPesos.length === 0 ? (
-          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: 14 }}>
+          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: fuentes.small }}>
             Este lote no tiene captura de canales registrada.
           </Text>
         ) : (
@@ -510,7 +511,7 @@ const styles = StyleSheet.create({
   pageTitle: {
     fontWeight: 'bold',
     textAlign: 'center',
-    fontSize: 24,
+    fontSize: fuentes.display,
     marginBottom: 20,
   },
   tarjeta: {
@@ -536,12 +537,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   fechaDia: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     lineHeight: 22,
   },
   fechaMes: {
-    fontSize: 11,
+    fontSize: fuentes.caption,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
@@ -549,11 +550,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tarjetaTitulo: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '700',
   },
   headerSub: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     marginTop: 2,
   },
   metricasRow: {
@@ -576,18 +577,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricaValor: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: 'bold',
     marginTop: 2,
   },
   metricaValorSmall: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: 'bold',
     marginTop: 2,
     maxWidth: '100%',
   },
   metricaLabel: {
-    fontSize: 10,
+    fontSize: fuentes.caption,
     fontWeight: '600',
     textTransform: 'uppercase',
   },
@@ -600,12 +601,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   progresoLabel: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '600',
     textTransform: 'uppercase',
   },
   progresoValor: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: 'bold',
   },
   progresoBar: {
@@ -623,7 +624,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   progresoCompleto: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '700',
   },
   tarjetaFooter: {
@@ -634,11 +635,11 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   footerText: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   footerTotal: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: 'bold',
   },
   notasContainer: {
@@ -658,12 +659,12 @@ const styles = StyleSheet.create({
   },
   capturaText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   notasText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontStyle: 'italic',
   },
   backButton: {
@@ -678,7 +679,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   backButtonText: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   emptyState: {
@@ -706,11 +707,11 @@ const styles = StyleSheet.create({
   },
   modificarBtnText: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: 'bold',
   },
   canalLabel: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
   },
   canalInputContainer: {
@@ -726,12 +727,12 @@ const styles = StyleSheet.create({
   },
   canalInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '700',
     paddingVertical: 8,
   },
   canalUnit: {
-    fontSize: 12,
+    fontSize: fuentes.caption,
     fontWeight: '600',
     marginLeft: 4,
   },
@@ -754,17 +755,17 @@ const modalStyles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     textAlign: 'center',
     marginBottom: 8,
   },
   message: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 8,

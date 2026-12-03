@@ -11,6 +11,7 @@ import { useCanal } from '../../contexts/CanalContext';
 import { useDespiece } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { fuentes } from '../../lib/tipografia';
 
 export default function Entradas() {
   const router = useRouter();
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   mainButtonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
   stepsContainer: {
@@ -276,7 +277,7 @@ const styles = StyleSheet.create({
   },
   subButtonText: {
     marginLeft: 12,
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '500',
   },
   finalizarButton: {
@@ -291,7 +292,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   finalizarButtonText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
 });
@@ -305,13 +306,13 @@ const modalStyles = StyleSheet.create({
     maxHeight: '90%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 4,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: fuentes.small,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -323,7 +324,7 @@ const modalStyles = StyleSheet.create({
     gap: 12,
   },
   switchLabel: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
     flexShrink: 1,
   },

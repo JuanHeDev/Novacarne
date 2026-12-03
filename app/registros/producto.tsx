@@ -7,6 +7,8 @@ import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
+import { fuentes } from '../../lib/tipografia';
+import { useTipografia } from '../../hooks/useTipografia';
 
 const categorias = ['carnes', 'subcerdo', 'embutidos', 'lacteos', 'bimbo'];
 const unidades = ['kg', 'pzas'];
@@ -41,7 +43,7 @@ export default function ProductoScreen() {
 
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
-  const titleSize = isWeb ? 26 : isTablet ? 22 : 18;
+  const titleSize = useTipografia().heading;
 
   const handleRegistrar = async () => {
     if (!nombre.trim() || !categoria || !unidad) {
@@ -130,7 +132,7 @@ export default function ProductoScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
-              <Text style={[categoria ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              <Text style={[categoria ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
                 {categoria || 'Categoría'}
               </Text>
             </View>
@@ -143,7 +145,7 @@ export default function ProductoScreen() {
           >
             <View style={styles.dropdownLeft}>
               <MaterialCommunityIcons name="scale-balance" size={20} color={colors.accent} />
-              <Text style={[unidad ? { color: colors.text } : { color: colors.muted }, { fontSize: 15 }]}>
+              <Text style={[unidad ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.body }]}>
                 {unidad || 'Unidad'}
               </Text>
             </View>
@@ -238,7 +240,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   switchLabel: {
-    fontSize: 15,
+    fontSize: fuentes.body,
     fontWeight: '500',
   },
   switchInner: {
@@ -247,7 +249,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   switchValue: {
-    fontSize: 14,
+    fontSize: fuentes.small,
     fontWeight: '600',
     minWidth: 24,
   },
@@ -262,7 +264,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: 'bold',
   },
   input: {
@@ -271,7 +273,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: fuentes.body,
   },
 });
 
@@ -282,7 +284,7 @@ const modalStyles = StyleSheet.create({
     maxHeight: '70%',
   },
   title: {
-    fontSize: 20,
+    fontSize: fuentes.title,
     fontWeight: 'bold',
     marginBottom: 4,
   },
@@ -292,7 +294,7 @@ const modalStyles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   pickerItemText: {
-    fontSize: 17,
+    fontSize: fuentes.bodyLg,
     fontWeight: '500',
   },
   pickerCancel: {
@@ -302,7 +304,7 @@ const modalStyles = StyleSheet.create({
     marginTop: 8,
   },
   pickerCancelText: {
-    fontSize: 16,
+    fontSize: fuentes.bodyLg,
     fontWeight: '600',
   },
 });
