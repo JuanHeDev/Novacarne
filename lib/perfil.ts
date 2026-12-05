@@ -1,9 +1,10 @@
 import { supabase } from './supabase';
 
-interface Perfil {
+export interface Perfil {
   nombre_completo: string;
   rol: string;
   sucursal_id: string | null;
+  avatar_url: string | null;
 }
 
 const cache = new Map<string, Perfil>();
@@ -25,7 +26,7 @@ export async function getPerfil(): Promise<Perfil | null> {
   const promise = (async () => {
     const { data: perfil } = await supabase
       .from('perfiles')
-      .select('nombre_completo, rol, sucursal_id')
+      .select('nombre_completo, rol, sucursal_id, avatar_url')
       .eq('id', user.id)
       .single();
 
@@ -34,6 +35,7 @@ export async function getPerfil(): Promise<Perfil | null> {
           nombre_completo: perfil.nombre_completo || user.email?.split('@')[0] || '',
           rol: perfil.rol,
           sucursal_id: perfil.sucursal_id,
+          avatar_url: perfil.avatar_url ?? null,
         }
       : null;
 

@@ -3,8 +3,10 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { useTheme } from '../contexts/ThemeContext';
 import AlertModal from './AlertModal';
+import MiPerfilModal from './perfil/MiPerfilModal';
 import { supabase } from '../lib/supabase';
 import { getPerfil } from '../lib/perfil';
 import { fuentes } from '../lib/tipografia';
@@ -22,13 +24,18 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
   const topPad = insets.top ? insets.top + 8 : 50;
   const [showMenu, setShowMenu] = useState(false);
   const [userName, setUserName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [showMiPerfil, setShowMiPerfil] = useState(false);
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
   useEffect(() => {
     getPerfil().then(perfil => {
-      if (perfil) setUserName(perfil.nombre_completo);
+      if (perfil) {
+        setUserName(perfil.nombre_completo);
+        setAvatarUrl(perfil.avatar_url);
+      }
     });
   }, []);
 
@@ -57,10 +64,18 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
         {showMenu && (
           <View style={[styles.menu, { backgroundColor: colors.card }]}>
             <View style={styles.profileSection}>
-              <MaterialCommunityIcons name="account-circle" size={32} color={colors.accent} />
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatarMenu} contentFit="cover" />
+              ) : (
+                <MaterialCommunityIcons name="account-circle" size={32} color={colors.accent} />
+              )}
               <Text style={[styles.profileEmail, { color: colors.text }]}>{userName}</Text>
             </View>
             <View style={[styles.menuDivider, { backgroundColor: colors.text + '22' }]} />
+            <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenu(false); setShowMiPerfil(true); }}>
+              <MaterialCommunityIcons name="account-edit" size={20} color={colors.text} />
+              <Text style={[styles.menuItemText, { color: colors.text }]}>Mi perfil</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.menuItem} onPress={async () => {
               setShowMenu(false);
               const { error } = await supabase.auth.signOut();
@@ -73,6 +88,16 @@ export default function Header({ showBack, onBackPress }: HeaderProps) {
           </View>
         )}
       </View>
+      <MiPerfilModal
+        visible={showMiPerfil}
+        nombreActual={userName}
+        avatarActual={avatarUrl}
+        onClose={() => setShowMiPerfil(false)}
+        onGuardado={(nombre, avatar) => {
+          setUserName(nombre);
+          setAvatarUrl(avatar);
+        }}
+      />
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
   );
@@ -131,6 +156,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     gap: 10,
+  },
+  avatarMenu: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   profileEmail: {
     fontSize: fuentes.small,
