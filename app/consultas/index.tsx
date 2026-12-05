@@ -1,9 +1,11 @@
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
+import { getPerfil } from '../../lib/perfil';
 import { fuentes } from '../../lib/tipografia';
 import { useTipografia } from '../../hooks/useTipografia';
 
@@ -11,7 +13,15 @@ export default function Consultas() {
   const router = useRouter();
   const { width, isTablet, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
+  const [esAdmin, setEsAdmin] = useState(false);
 
+  useEffect(() => {
+    let activo = true;
+    getPerfil().then(perfil => {
+      if (activo) setEsAdmin(perfil?.rol === 'administrador');
+    });
+    return () => { activo = false; };
+  }, []);
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
   const buttonIconSize = isWeb ? 48 : isTablet ? 40 : 36;
@@ -36,6 +46,13 @@ export default function Consultas() {
             <MaterialCommunityIcons name="pig" size={buttonIconSize} color={colors.accent} />
             <Text style={[styles.optionText, { color: colors.text }]}>Lotes</Text>
           </TouchableOpacity>
+
+          {esAdmin && (
+            <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/perfiles')}>
+              <MaterialCommunityIcons name="account-group" size={buttonIconSize} color={colors.accent} />
+              <Text style={[styles.optionText, { color: colors.text }]}>Perfiles</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
