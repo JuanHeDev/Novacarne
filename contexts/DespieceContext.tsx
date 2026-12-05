@@ -12,6 +12,7 @@ export type Registro = {
   id: string;
   categoria: string;
   corte: string;
+  productoId?: string;
   peso: number;
   tara?: CorteTara;
   pesoReal: number;

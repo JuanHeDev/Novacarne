@@ -1,0 +1,170 @@
+import AlertModal from '../../components/AlertModal';
+import Header from '../../components/Header';
+import PrimaryButton from '../../components/ui/PrimaryButton';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
+import { useTipografia } from '../../hooks/useTipografia';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useTheme } from '../../contexts/ThemeContext';
+import { getPerfil } from '../../lib/perfil';
+import { supabase } from '../../lib/supabase';
+
+type TurnoAbierto = { id: string; fecha_apertura: string };
+
+export default function AbrirTurno() {
+  const router = useRouter();
+  const { isDark, colors } = useTheme();
+  const { isWeb, isTablet } = useBreakpoint();
+  const tipo = useTipografia();
+
+  const [cargando, setCargando] = useState(true);
+  const [sucursalId, setSucursalId] = useState<string | null>(null);
+  const [usuarioId, setUsuarioId] = useState<string | null>(null);
+  const [turnoAbierto, setTurnoAbierto] = useState<TurnoAbierto | null>(null);
+  const [fondo, setFondo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [alerta, setAlerta] = useState<{ titulo: string; mensaje: string; tipo: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    let activo = true;
+    (async () => {
+      const [perfil, { data: sesion }] = await Promise.all([getPerfil(), supabase.auth.getSession()]);
+      if (!activo) return;
+      const uid = sesion.session?.user.id ?? null;
+      const sucursal = perfil?.sucursal_id ?? null;
+      setUsuarioId(uid);
+      setSucursalId(sucursal);
+      if (sucursal) {
+        const { data } = await supabase
+          .from('turnos')
+          .select('id, fecha_apertura')
+          .eq('sucursal_id', sucursal)
+          .eq('estado', 'abierto')
+          .order('fecha_apertura', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (activo) setTurnoAbierto(data ?? null);
+      }
+      if (activo) setCargando(false);
+    })();
+    return () => { activo = false; };
+  }, []);
+
+  async function abrirTurno() {
+    const monto = parseFloat(fondo.replace(',', '.'));
+    if (isNaN(monto) || monto < 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlerta({ titulo: 'Error', mensaje: 'Ingresa un fondo fijo válido.', tipo: 'error' });
+      return;
+    }
+    if (!sucursalId || !usuarioId) {
+      setAlerta({ titulo: 'Error', mensaje: 'Tu usuario no tiene sucursal asignada.', tipo: 'error' });
+      return;
+    }
+
+    setGuardando(true);
+    const { data, error } = await supabase
+      .from('turnos')
+      .insert({ sucursal_id: sucursalId, usuario_id: usuarioId, fondo_fijo_inicial: monto, estado: 'abierto' })
+      .select('id, fecha_apertura')
+      .single();
+    setGuardando(false);
+
+    if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const yaAbierto = error.code === '23505';
+      setAlerta({
+        titulo: yaAbierto ? 'Turno ya abierto' : 'No se pudo abrir el turno',
+        mensaje: yaAbierto ? 'Esta sucursal ya tiene un turno abierto.' : error.message,
+        tipo: 'error',
+      });
+      return;
+    }
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setTurnoAbierto(data);
+    setFondo('');
+    setAlerta({ titulo: 'Turno abierto', mensaje: 'El turno se abrió correctamente.', tipo: 'success' });
+  }
+
+  const cardWidth = isWeb ? 560 : isTablet ? 480 : undefined;
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <Header />
+
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, width: cardWidth ?? '92%' }]}>
+          <View style={[styles.iconCircle, { backgroundColor: colors.accent + '22' }]}>
+            <MaterialCommunityIcons name="cash-register" size={36} color={colors.accent} />
+          </View>
+          <Text style={[styles.titulo, { color: colors.text, fontSize: tipo.display }]}>Caja</Text>
+
+          {cargando ? (
+            <Text style={[styles.info, { color: colors.muted }]}>Cargando…</Text>
+          ) : turnoAbierto ? (
+            <>
+              <View style={[styles.estado, { backgroundColor: colors.success + '22' }]}>
+                <MaterialCommunityIcons name="check-circle" size={20} color={colors.success} />
+                <Text style={[styles.estadoTexto, { color: colors.success }]}>Turno abierto</Text>
+              </View>
+              <Text style={[styles.info, { color: colors.muted }]}>
+                Desde {new Date(turnoAbierto.fecha_apertura).toLocaleString('es-MX')}
+              </Text>
+              <PrimaryButton label="Volver" variant="outline" onPress={() => router.back()} />
+            </>
+          ) : (
+            <>
+              <Text style={[styles.info, { color: colors.muted }]}>
+                No hay un turno abierto en tu sucursal. Abre uno para registrar entradas y despieces.
+              </Text>
+              <Text style={[styles.label, { color: colors.text }]}>Fondo fijo inicial</Text>
+              <TextInput
+                value={fondo}
+                onChangeText={setFondo}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor={colors.muted}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
+              />
+              <PrimaryButton
+                label={guardando ? 'Abriendo…' : 'Abrir turno'}
+                onPress={abrirTurno}
+                disabled={guardando || !fondo.trim()}
+              />
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      <AlertModal
+        visible={!!alerta}
+        title={alerta?.titulo ?? ''}
+        message={alerta?.mensaje ?? ''}
+        tipo={alerta?.tipo}
+        onClose={() => {
+          const exito = alerta?.tipo === 'success';
+          setAlerta(null);
+          if (exito) router.back();
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scroll: { alignItems: 'center', padding: 24 },
+  card: { borderRadius: 20, borderWidth: 1, padding: 28, gap: 14, alignItems: 'stretch' },
+  iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  titulo: { fontWeight: '700', textAlign: 'center' },
+  info: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  label: { fontSize: 14, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  estado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 10 },
+  estadoTexto: { fontWeight: '700', fontSize: 15 },
+});

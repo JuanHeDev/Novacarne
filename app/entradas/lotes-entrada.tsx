@@ -42,7 +42,7 @@ export default function LotesEntrada() {
   const params = useLocalSearchParams();
   const { width, isMobile, isWeb } = useBreakpoint();
   const { isDark, colors } = useTheme();
-  const { completarCanal } = useEntradas();
+  const { completarCanal, setLoteEntradaId } = useEntradas();
   const [notas, setNotas] = useState('');
 
   const [showSeleccionModal, setShowSeleccionModal] = useState(false);
@@ -180,9 +180,11 @@ export default function LotesEntrada() {
       capturado_por: usuarioCaptura || null,
     };
 
-    const { error } = await supabase
+    const { data: loteCreado, error } = await supabase
       .from('lotes_entrada')
-      .insert(payload);
+      .insert(payload)
+      .select('id')
+      .single();
 
     setGuardando(false);
 
@@ -196,6 +198,7 @@ export default function LotesEntrada() {
     }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setLoteEntradaId(loteCreado.id);
     setShowSeleccionModal(false);
     completarCanal();
     router.back();

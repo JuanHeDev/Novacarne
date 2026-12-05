@@ -65,9 +65,9 @@ export default function Index() {
                 <MaterialCommunityIcons name="arrow-up-box" size={buttonIconSize} color={colors.text} />
                 <Text style={[styles.buttonLabel, { color: colors.text }]}>Entradas</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.button} disabled>
-                <MaterialCommunityIcons name="cash-register" size={buttonIconSize} color={colors.text + '44'} />
-                <Text style={[styles.buttonLabel, { color: colors.text + '44' }]}>Caja</Text>
+              <TouchableOpacity style={styles.button} onPress={() => router.push('/caja/abrir-turno')}>
+                <MaterialCommunityIcons name="cash-register" size={buttonIconSize} color={colors.text} />
+                <Text style={[styles.buttonLabel, { color: colors.text }]}>Caja</Text>
               </TouchableOpacity>
             </View>
           </View>

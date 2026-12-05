@@ -15,6 +15,7 @@ type EntradasState = {
   despieceConDatos: boolean;
   cantidadCanales: number;
   personasCarga: PersonaCarga[];
+  loteEntradaId: string | null;
 };
 
 const estadoInicial: EntradasState = {
@@ -25,6 +26,7 @@ const estadoInicial: EntradasState = {
   despieceConDatos: false,
   cantidadCanales: 0,
   personasCarga: [],
+  loteEntradaId: null,
 };
 
 type EntradasContextType = {
@@ -35,6 +37,8 @@ type EntradasContextType = {
   despieceConDatos: boolean;
   cantidadCanales: number;
   personasCarga: PersonaCarga[];
+  loteEntradaId: string | null;
+  setLoteEntradaId: (v: string | null) => void;
   setNuevoLoteActivo: (v: boolean) => void;
   setCanalCompletado: (v: boolean) => void;
   setDespieceHabilitado: (v: boolean) => void;
@@ -106,7 +110,7 @@ export function EntradasProvider({ children }: { children: ReactNode }) {
   }
 
   function reiniciar() {
-    update({ nuevoLoteActivo: true, canalCompletado: false, despieceHabilitado: false, despieceCompletado: false, despieceConDatos: false, cantidadCanales: 0, personasCarga: [] });
+    update({ nuevoLoteActivo: true, canalCompletado: false, despieceHabilitado: false, despieceCompletado: false, despieceConDatos: false, cantidadCanales: 0, personasCarga: [], loteEntradaId: null });
   }
 
   return (
@@ -118,6 +122,8 @@ export function EntradasProvider({ children }: { children: ReactNode }) {
       despieceConDatos: state.despieceConDatos,
       cantidadCanales: state.cantidadCanales,
       personasCarga: state.personasCarga,
+      loteEntradaId: state.loteEntradaId ?? null,
+      setLoteEntradaId: (v) => update({ loteEntradaId: v }),
       setNuevoLoteActivo: (v) => update({ nuevoLoteActivo: v }),
       setCanalCompletado: (v) => update({ canalCompletado: v }),
       setDespieceHabilitado: (v) => update({ despieceHabilitado: v }),

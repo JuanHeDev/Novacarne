@@ -73,7 +73,7 @@ export default function Despiece() {
   const [taraCantidad, setTaraCantidad] = useState('');
 
   const { registros, agregarRegistro, actualizarRegistro, eliminarRegistro } = useDespiece();
-  const { completarDespiece, setDespieceConDatos } = useEntradas();
+  const { completarDespiece, setDespieceConDatos, loteEntradaId } = useEntradas();
   const [editId, setEditId] = useState<string | null>(null);
 
   const [productos, setProductos] = useState<ProductoDespiece[]>([]);
@@ -191,6 +191,7 @@ export default function Despiece() {
       id: Date.now().toString(),
       categoria: categoria!,
       corte: corte!,
+      productoId: productos.find(p => p.nombre === corte)?.id,
       peso: pesoNum,
       tara: taraData,
       pesoReal,
@@ -249,9 +250,74 @@ export default function Despiece() {
     setShowFinalizarModal(true);
   }
 
-  function confirmarFinalizar() {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  // Devuelve null si todo se guardó; si no, el mensaje de error a mostrar.
+  async function guardarDespieceEnBD(): Promise<string | null> {
+    if (!loteEntradaId) return 'No hay un lote de entrada asociado. Registra el lote antes del despiece.';
+    if (registros.some(r => !r.productoId)) return 'Un corte no tiene producto asociado en el catálogo.';
+
+    const { data: sesion } = await supabase.auth.getSession();
+    const uid = sesion.session?.user.id;
+    if (!uid) return 'Tu sesión no es válida. Vuelve a iniciar sesión.';
+
+    const [{ data: perfil, error: errPerfil }, { data: canal, error: errCanal }, { data: lote, error: errLote }] = await Promise.all([
+      supabase.from('perfiles').select('sucursal_id').eq('id', uid).single(),
+      supabase.from('productos').select('id').eq('nombre', 'CANAL').is('deleted_at', null).single(),
+      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteEntradaId).single(),
+    ]);
+    if (errPerfil || !perfil?.sucursal_id) return 'Tu usuario no tiene sucursal asignada.';
+    if (errCanal || !canal) return 'No existe el producto CANAL en el catálogo.';
+    if (errLote || !lote) return 'No se pudo leer el lote de entrada.';
+
+    // Peso del canal en kg: suma de los pesos capturados por canal en el lote.
+    const pesos = (lote.pesos_canales as { peso: number }[] | null) ?? [];
+    const pesoCanalKg = pesos.reduce((s, p) => s + (p.peso || 0), 0);
+    if (pesoCanalKg <= 0) return 'El lote no tiene el peso de los canales. Revisa el pesaje.';
+
+    // 1) Proceso en curso (sin mover stock todavía)
+    const { data: proceso, error: errProceso } = await supabase
+      .from('procesos_despiece')
+      .insert({
+        lote_id: loteEntradaId,
+        producto_padre_id: canal.id,
+        cantidad_padre_usada: lote.cantidad_canales,
+        peso_padre_kg: pesoCanalKg,
+        sucursal_id: perfil.sucursal_id,
+        responsable_id: uid,
+        estado: 'en_proceso',
+      })
+      .select('id')
+      .single();
+    if (errProceso) return errProceso.message;
+
+    // 2) Cortes con su peso bruto y tara (kg)
+    const cortes = registros.map(r => ({
+      lote_id: loteEntradaId,
+      producto_id: r.productoId,
+      peso_bruto: r.peso,
+      peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
+    }));
+    const { error: errCortes } = await supabase.from('despiece_lote').insert(cortes);
+    if (errCortes) return `Los cortes no se guardaron: ${errCortes.message}`;
+
+    // 3) Solo al final se finaliza: el trigger mueve el stock una única vez
+    const { error: errFinal } = await supabase
+      .from('procesos_despiece')
+      .update({ estado: 'finalizado', finalizado_at: new Date().toISOString() })
+      .eq('id', proceso.id);
+    if (errFinal) return errFinal.message;
+
+    return null;
+  }
+
+  async function confirmarFinalizar() {
     setShowFinalizarModal(false);
+    const error = await guardarDespieceEnBD();
+    if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(error); setAlertVisible(true);
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     completarDespiece();
     setAlertTitle('Enviado'); setAlertMessage('Despiece enviado correctamente'); setAlertVisible(true);
     router.replace('/');
