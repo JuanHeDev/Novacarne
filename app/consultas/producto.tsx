@@ -5,7 +5,9 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -150,12 +152,14 @@ export default function ConsultaProductos() {
       .eq('id', editProducto.id);
 
     if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('Error al modificar');
       setAlertMessage(error.message);
       setAlertVisible(true);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setProductos(productos.map(p =>
       p.id === editProducto!.id
         ? { ...p, categoria: editCategoria, unidad_medida: editUnidad, precio_venta: parseFloat(editPrecioVenta) || 0, es_insumo: editInsumo }
@@ -227,7 +231,7 @@ export default function ConsultaProductos() {
           </View>
 
           {cargando ? (
-            <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
+            <SkeletonList count={4} height={64} />
           ) : productosVisibles.length === 0 ? (
             <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               {productos.length === 0

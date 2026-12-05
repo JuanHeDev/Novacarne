@@ -3,6 +3,7 @@ import PrimaryButton from '../../components/ui/PrimaryButton';
 import AppTextField from '../../components/ui/AppTextField';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
@@ -75,6 +76,7 @@ export default function Entradas() {
   };
 
   const handleFinalizarLote = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     finalizarLote();
     resetDespieceRegistros();
     resetCanalRegistros();

@@ -3,6 +3,7 @@ import PrimaryButton from '../../components/ui/PrimaryButton';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -93,6 +94,7 @@ export default function PesoCanal() {
     const pesoTotal = nuevosRegistros.reduce((sum, r) => sum + r.peso, 0);
     const pesosCanales = nuevosRegistros.map(r => ({ num_canal: r.numCanal, peso: r.peso }));
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowFinalizarModal(false);
     router.replace({
       pathname: '/entradas/lotes-entrada',

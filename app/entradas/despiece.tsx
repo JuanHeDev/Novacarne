@@ -2,8 +2,10 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useDespiece, type CorteTara, type Registro } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
@@ -248,6 +250,7 @@ export default function Despiece() {
   }
 
   function confirmarFinalizar() {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowFinalizarModal(false);
     completarDespiece();
     setAlertTitle('Enviado'); setAlertMessage('Despiece enviado correctamente'); setAlertVisible(true);
@@ -321,7 +324,7 @@ export default function Despiece() {
             <View style={styles.stepContent}>
               <Text style={[styles.stepTitle, { color: colors.text }]}>Selecciona una categoría</Text>
               {cargandoProductos ? (
-                <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
+                <SkeletonList count={3} height={56} />
               ) : categorias.length === 0 ? (
                 <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
                   No hay subcategorías disponibles.
@@ -353,7 +356,7 @@ export default function Despiece() {
               )}
               <Text style={[styles.sectionLabel, { color: colors.text + 'aa' }]}>Selecciona el corte</Text>
               {cargandoProductos ? (
-                <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
+                <SkeletonList count={3} height={56} />
               ) : cortes.length === 0 ? (
                 <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
                   No hay productos registrados en esta categoría.

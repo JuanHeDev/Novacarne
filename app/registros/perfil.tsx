@@ -5,7 +5,9 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
@@ -122,12 +124,14 @@ export default function PerfilScreen() {
       .eq('id', editPerfil.id);
 
     if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('Error al modificar');
       setAlertMessage(error.message);
       setAlertVisible(true);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setPerfiles(perfiles.map(p =>
       p.id === editPerfil!.id
         ? { ...p, nombre_completo: editNombre.trim(), rol: editRol, sucursal_id: editSucursalId || null, sucursal_nombre: sucursales.find(s => s.id === editSucursalId)?.nombre || '' }
@@ -305,7 +309,7 @@ export default function PerfilScreen() {
           <Text style={[styles.cardTitle, { color: colors.text, fontSize: titleSize }]}>Perfiles existentes</Text>
 
           {cargando ? (
-            <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
+            <SkeletonList count={3} height={72} />
           ) : perfiles.length === 0 ? (
             <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               No hay perfiles registrados aún.

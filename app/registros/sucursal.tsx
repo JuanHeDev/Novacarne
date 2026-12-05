@@ -5,7 +5,9 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
@@ -161,12 +163,14 @@ export default function SucursalScreen() {
       .eq('id', editSucursal.id);
 
     if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('Error al modificar');
       setAlertMessage(error.message);
       setAlertVisible(true);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSucursales(sucursales.map(s =>
       s.id === editSucursal!.id
         ? { ...s, dirección: editDireccion.trim(), telefono: editTelefono.trim() }
@@ -231,7 +235,7 @@ export default function SucursalScreen() {
           </View>
 
           {cargando ? (
-            <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 20 }} />
+            <SkeletonList count={3} height={72} />
           ) : sucursales.filter(s => mostrarEliminados || !s.deleted_at).length === 0 ? (
             <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 12, fontSize: fuentes.small }}>
               {sucursales.length === 0

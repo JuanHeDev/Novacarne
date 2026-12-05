@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useEntradas } from '../../contexts/EntradasContext';
@@ -187,12 +188,14 @@ export default function LotesEntrada() {
 
     if (error) {
       console.error('INSERT error:', JSON.stringify(error, null, 2));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('Error al registrar');
       setAlertMessage(`${error.message}${error.hint ? '\n\n' + error.hint : ''}${error.details ? '\n\n' + error.details : ''}`);
       setAlertVisible(true);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowSeleccionModal(false);
     completarCanal();
     router.back();

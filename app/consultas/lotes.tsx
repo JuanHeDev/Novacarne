@@ -1,9 +1,11 @@
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import ConfirmarModificacionModal from '../../components/lotes/ConfirmarModificacionModal';
 import EditarCanalesModal from '../../components/lotes/EditarCanalesModal';
 import EntradaCard from '../../components/lotes/EntradaCard';
@@ -160,12 +162,14 @@ export default function ConsultaLotes() {
 
     if (error) {
       console.error('UPDATE error:', JSON.stringify(error, null, 2));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('Error al modificar');
       setAlertMessage(error.message);
       setAlertVisible(true);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setAlertTitle('Lote modificado');
     setAlertMessage('Los canales del lote fueron actualizados.');
     setAlertVisible(true);
@@ -189,7 +193,7 @@ export default function ConsultaLotes() {
             <Text style={[styles.pageTitle, { color: colors.text }]}>Lotes preliminares</Text>
 
             {cargando ? (
-              <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 40 }} />
+              <SkeletonList count={3} height={96} />
             ) : preliminares.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="pig" size={48} color={colors.text + '44'} />
@@ -239,7 +243,7 @@ export default function ConsultaLotes() {
             </View>
 
             {cargandoEntradas ? (
-              <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 40 }} />
+              <SkeletonList count={2} height={110} />
             ) : entradas.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="inbox-arrow-down" size={48} color={colors.text + '44'} />
