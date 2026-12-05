@@ -1,55 +1,22 @@
-import AppModal from '../../components/ui/AppModal';
-import PrimaryButton from '../../components/ui/PrimaryButton';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
+import ConfirmarModificacionModal from '../../components/lotes/ConfirmarModificacionModal';
+import EditarCanalesModal from '../../components/lotes/EditarCanalesModal';
+import EntradaCard from '../../components/lotes/EntradaCard';
+import PreliminarCard from '../../components/lotes/PreliminarCard';
+import ProgresoCanales from '../../components/lotes/ProgresoCanales';
+import { LoteEntrada, PesoEditable, Preliminar, formatNum } from '../../components/lotes/helpers';
+import { styles } from '../../components/lotes/styles';
 import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
-interface Preliminar {
-  id: string;
-  cantidad_cerdo_en_pie: number;
-  peso_total_granja: number;
-  costo_unitario: number;
-  peso_promedio_pie: number;
-  costo_total_lote: number;
-  fecha_compra: string;
-}
-
-interface LoteEntrada {
-  id: string;
-  fecha_recepcion: string;
-  cantidad_canales: number;
-  peso_total_lote: number;
-  proveedor: string | null;
-  notas: string | null;
-  sucursal_id: string | null;
-  sucursales?: { nombre: string } | null;
-  pesos_canales?: { num_canal: number; peso: number }[] | null;
-  capturado_por?: string | null;
-}
-
-type PesoEditable = {
-  num_canal: number;
-  peso: string;
-};
-
-const formatNum = (n: number | null | undefined, decimals = 2) => {
-  if (n == null || isNaN(n)) return '0.00';
-  return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-};
-
-const formatFechaHora = (iso: string | null | undefined) => {
-  if (!iso) return '';
-  return new Date(iso).toLocaleString('es-CO', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-};
-
 export default function ConsultaLotes() {
-  const { width, isWeb, isTablet, isMobile } = useBreakpoint();
+  const { width, isWeb, isTablet } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [preliminares, setPreliminares] = useState<Preliminar[]>([]);
@@ -115,30 +82,6 @@ export default function ConsultaLotes() {
     setCanalesPorPreliminar(mapa);
   };
 
-  const renderProgresoCanales = (capturados: number, esperados: number) => {
-    const pct = esperados > 0 ? Math.min(100, Math.round((capturados / esperados) * 100)) : 0;
-    const completo = esperados > 0 && capturados >= esperados;
-    return (
-      <View style={styles.progresoContainer}>
-        <View style={styles.progresoHeader}>
-          <Text style={[styles.progresoLabel, { color: colors.text + '99' }]}>Canales capturados</Text>
-          <Text style={[styles.progresoValor, { color: completo ? colors.success : colors.accent }]}>
-            {capturados} / {esperados}
-          </Text>
-        </View>
-        <View style={[styles.progresoBar, { backgroundColor: colors.accent + '22' }]}>
-          <View style={[styles.progresoFill, { width: `${pct}%`, backgroundColor: completo ? colors.success : colors.accent }]} />
-        </View>
-        {completo && (
-          <View style={styles.progresoCompletoRow}>
-            <MaterialCommunityIcons name="check-circle" size={14} color="#4CAF50" />
-            <Text style={[styles.progresoCompleto, { color: colors.success }]}>Lote completo</Text>
-          </View>
-        )}
-      </View>
-    );
-  };
-
   const handleSeleccionar = (p: Preliminar) => {
     setSeleccionado(p);
     fetchEntradas(p.id);
@@ -148,13 +91,6 @@ export default function ConsultaLotes() {
     setSeleccionado(null);
     setEntradas([]);
     fetchCanalesPorPreliminar();
-  };
-
-  const filtrarPeso = (text: string) => {
-    const filtered = text.replace(/[^0-9.]/g, '');
-    const parts = filtered.split('.');
-    if (parts.length > 1) return parts[0].slice(0, 3) + '.' + parts[1].slice(0, 2);
-    return parts[0].slice(0, 3);
   };
 
   const openEditarCanales = async (e: LoteEntrada) => {
@@ -263,59 +199,12 @@ export default function ConsultaLotes() {
               </View>
             ) : (
               preliminares.map(p => (
-                <TouchableOpacity
+                <PreliminarCard
                   key={p.id}
-                  style={[styles.tarjeta, { backgroundColor: colors.card, borderColor: colors.accent + '55' }]}
+                  preliminar={p}
+                  capturados={canalesPorPreliminar[p.id] || 0}
                   onPress={() => handleSeleccionar(p)}
-                  activeOpacity={0.75}
-                >
-                  <View style={styles.tarjetaHeader}>
-                    <View style={[styles.fechaBadge, { backgroundColor: colors.accent + '22' }]}>
-                      <Text style={[styles.fechaDia, { color: colors.accent }]}>{new Date(p.fecha_compra).getDate()}</Text>
-                      <Text style={[styles.fechaMes, { color: colors.accent }]}>
-                        {new Date(p.fecha_compra).toLocaleDateString('es-CO', { month: 'short' })}
-                      </Text>
-                    </View>
-                    <View style={styles.headerInfo}>
-                      <Text style={[styles.tarjetaTitulo, { color: colors.text }]} numberOfLines={1}>
-                        Lote preliminar
-                      </Text>
-                      <Text style={[styles.headerSub, { color: colors.text + '99' }]}>
-                        {new Date(p.fecha_compra).toLocaleDateString('es-CO', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      </Text>
-                    </View>
-                    <MaterialCommunityIcons name="chevron-right" size={26} color={colors.accent} />
-                  </View>
-
-                  <View style={styles.metricasRow}>
-                    <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
-                      <MaterialCommunityIcons name="pig" size={18} color={colors.accent} />
-                      <Text style={[styles.metricaValor, { color: colors.text }]}>{p.cantidad_cerdo_en_pie.toLocaleString('en-US')}</Text>
-                      <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Cerdos</Text>
-                    </View>
-                    <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
-                      <MaterialCommunityIcons name="weight" size={18} color={colors.accent} />
-                      <Text style={[styles.metricaValor, { color: colors.text }]}>{formatNum(p.peso_total_granja)} kg</Text>
-                      <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Peso granja</Text>
-                    </View>
-                    <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
-                      <MaterialCommunityIcons name="cash" size={18} color={colors.accent} />
-                      <Text style={[styles.metricaValor, { color: colors.text }]}>${formatNum(p.costo_unitario)}</Text>
-                      <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Costo/kg</Text>
-                    </View>
-                  </View>
-
-                  {renderProgresoCanales(canalesPorPreliminar[p.id] || 0, p.cantidad_cerdo_en_pie * 2)}
-
-                  <View style={[styles.tarjetaFooter, { borderTopColor: colors.accent + '22' }]}>
-                    <Text style={[styles.footerText, { color: colors.text + '99' }]}>
-                      Peso prom. {formatNum(p.peso_promedio_pie)} kg
-                    </Text>
-                    <Text style={[styles.footerTotal, { color: colors.accent }]}>
-                      ${formatNum(p.costo_total_lote)}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                />
               ))
             )}
           </View>
@@ -343,10 +232,10 @@ export default function ConsultaLotes() {
                   </Text>
                 </View>
               </View>
-              {renderProgresoCanales(
-                entradas.reduce((s, e) => s + (e.cantidad_canales || 0), 0),
-                seleccionado.cantidad_cerdo_en_pie * 2
-              )}
+              <ProgresoCanales
+                capturados={entradas.reduce((s, e) => s + (e.cantidad_canales || 0), 0)}
+                esperados={seleccionado.cantidad_cerdo_en_pie * 2}
+              />
             </View>
 
             {cargandoEntradas ? (
@@ -360,428 +249,34 @@ export default function ConsultaLotes() {
               </View>
             ) : (
               entradas.map(e => (
-                <View key={e.id} style={[styles.tarjeta, { backgroundColor: colors.card, borderColor: colors.accent + '55' }]}>
-                  <View style={styles.tarjetaHeader}>
-                    <View style={[styles.fechaBadge, { backgroundColor: colors.accent + '22' }]}>
-                      <Text style={[styles.fechaDia, { color: colors.accent }]}>{new Date(e.fecha_recepcion).getDate()}</Text>
-                      <Text style={[styles.fechaMes, { color: colors.accent }]}>
-                        {new Date(e.fecha_recepcion).toLocaleDateString('es-CO', { month: 'short' })}
-                      </Text>
-                    </View>
-                    <View style={styles.headerInfo}>
-                      <Text style={[styles.tarjetaTitulo, { color: colors.text }]} numberOfLines={1}>
-                        {new Date(e.fecha_recepcion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
-                      </Text>
-                    </View>
-                    <TouchableOpacity accessibilityLabel="Editar canales"
-                      style={[styles.canalesBtn, { backgroundColor: colors.accent + '22' }]}
-                      onPress={() => openEditarCanales(e)}
-                      activeOpacity={0.7}
-                    >
-                      <MaterialCommunityIcons name="format-list-numbered" size={22} color={colors.accent} />
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.metricasRow}>
-                    <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
-                      <MaterialCommunityIcons name="weight" size={18} color={colors.accent} />
-                      <Text style={[styles.metricaValor, { color: colors.text }]}>{formatNum(e.peso_total_lote)} kg</Text>
-                      <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Peso lote</Text>
-                    </View>
-                    <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
-                      <MaterialCommunityIcons name="store" size={18} color={colors.accent} />
-                      <Text style={[styles.metricaValorSmall, { color: colors.text }]} numberOfLines={1}>
-                        {e.sucursales?.nombre || '—'}
-                      </Text>
-                      <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Sucursal</Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.capturaRow, { borderTopColor: colors.accent + '22' }]}>
-                    <MaterialCommunityIcons name="account" size={16} color={colors.accent} />
-                    <Text style={[styles.capturaText, { color: colors.text + '99' }]} numberOfLines={1}>
-                      Capturado por: {e.capturado_por || '—'}
-                    </Text>
-                  </View>
-
-                  {e.notas ? (
-                    <View style={[styles.notasContainer, { borderTopColor: colors.accent + '22', backgroundColor: colors.accent + '0d' }]}>
-                      <MaterialCommunityIcons name="note-text-outline" size={16} color={colors.accent} />
-                      <Text style={[styles.notasText, { color: colors.text + 'bb' }]} numberOfLines={2}>
-                        {e.notas}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
+                <EntradaCard key={e.id} entrada={e} onEditarCanales={() => openEditarCanales(e)} />
               ))
             )}
           </View>
         )}
       </ScrollView>
 
-      {/* ——— MODAL EDITAR CANALES ——— */}
-      <AppModal visible={showEditarCanales} onRequestClose={() => setShowEditarCanales(false)} width={isMobile ? width * 0.92 : 480} style={modalStyles.content}>
-        <Text style={[modalStyles.title, { color: colors.text }]}>Canales del lote</Text>
-        <Text style={[modalStyles.subtitle, { color: colors.text + '99' }]}>
-          {editEntrada
-            ? `${editEntrada.proveedor || 'Sin proveedor'} · ${editEntrada.fecha_recepcion ? formatFechaHora(editEntrada.fecha_recepcion) : ''}`
-            : ''}
-        </Text>
+      <EditarCanalesModal
+        visible={showEditarCanales}
+        entrada={editEntrada}
+        pesos={editPesos}
+        editMode={editMode}
+        cargando={cargandoPesos}
+        onClose={() => setShowEditarCanales(false)}
+        onModificar={handleModificar}
+        onCancelar={handleCancelarEdicion}
+        onGuardar={handleGuardarCanales}
+        onCambiarPeso={actualizarPeso}
+      />
 
-        {cargandoPesos ? (
-          <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 24 }} />
-        ) : editPesos.length === 0 ? (
-          <Text style={{ color: colors.muted, textAlign: 'center', marginVertical: 24, fontSize: fuentes.small }}>
-            Este lote no tiene captura de canales registrada.
-          </Text>
-        ) : (
-          <>
-            {!editMode && (
-              <TouchableOpacity
-                style={[styles.modificarBtn, { backgroundColor: colors.accent }]}
-                onPress={handleModificar}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons name="pencil" size={18} color="#fff" />
-                <Text style={styles.modificarBtnText}>Modificar</Text>
-              </TouchableOpacity>
-            )}
-
-            <ScrollView style={modalStyles.lista} contentContainerStyle={modalStyles.listaContent}>
-              {editPesos.map(p => (
-                <View key={p.num_canal} style={[styles.canalRow, { borderColor: editMode ? colors.accent : colors.muted }]}>
-                  <Text style={[styles.canalLabel, { color: editMode ? colors.text : colors.muted }]}>Canal {p.num_canal}</Text>
-                  <View style={[styles.canalInputContainer, { borderColor: editMode ? colors.accent : '#bbb' }, !editMode && styles.canalInputReadonly]}>
-                    <TextInput
-                      style={[styles.canalInput, { color: editMode ? colors.text : colors.muted, pointerEvents: editMode ? 'auto' : 'none' }]}
-                      value={p.peso}
-                      onChangeText={text => editMode && actualizarPeso(p.num_canal, filtrarPeso(text))}
-                      keyboardType="decimal-pad"
-                      placeholder="0.00"
-                      placeholderTextColor={colors.muted}
-                      textAlign="center"
-                      editable={editMode}
-                    />
-                    <Text style={[styles.canalUnit, { color: editMode ? colors.text + '99' : colors.muted }]}>kg</Text>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          </>
-        )}
-
-        <View style={modalStyles.buttons}>
-          {editMode ? (
-            <>
-              <PrimaryButton variant="outline" label="Cancelar" onPress={handleCancelarEdicion} style={{ flex: 1 }} />
-              <PrimaryButton label="Guardar cambios" onPress={handleGuardarCanales} disabled={editPesos.length === 0} style={{ flex: 1 }} />
-            </>
-          ) : (
-            <PrimaryButton label="Cerrar" onPress={() => setShowEditarCanales(false)} style={{ flex: 1 }} />
-          )}
-        </View>
-      </AppModal>
-
-      {/* ——— MODAL CONFIRMACIÓN DE MODIFICACIÓN ——— */}
-      <AppModal visible={showConfirmModal} onRequestClose={() => !guardandoCambios && setShowConfirmModal(false)} style={modalStyles.confirmContent}>
-        <MaterialCommunityIcons name="alert" size={44} color="#e67e22" />
-        <Text style={[modalStyles.title, { color: colors.text }]}>Modificar lote</Text>
-        <Text style={[modalStyles.message, { color: colors.text + 'cc' }]}>
-          Esta acción modificará la información del lote ¿Estás seguro?
-        </Text>
-        <View style={modalStyles.buttons}>
-          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowConfirmModal(false)} disabled={guardandoCambios} style={{ flex: 1 }} />
-          <PrimaryButton label={guardandoCambios ? 'Guardando...' : 'Sí, modificar'} onPress={confirmarGuardarCanales} disabled={guardandoCambios} style={{ flex: 1 }} />
-        </View>
-      </AppModal>
+      <ConfirmarModificacionModal
+        visible={showConfirmModal}
+        guardando={guardandoCambios}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirmar={confirmarGuardarCanales}
+      />
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-  },
-  pageTitle: {
-    fontWeight: 'bold',
-    textAlign: 'center',
-    fontSize: fuentes.display,
-    marginBottom: 20,
-  },
-  tarjeta: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    gap: 14,
-    width: '100%',
-    marginBottom: 14,
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-    elevation: 2,
-  },
-  tarjetaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  fechaBadge: {
-    width: 48,
-    height: 54,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fechaDia: {
-    fontSize: fuentes.title,
-    fontWeight: 'bold',
-    lineHeight: 22,
-  },
-  fechaMes: {
-    fontSize: fuentes.caption,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  headerInfo: {
-    flex: 1,
-  },
-  tarjetaTitulo: {
-    fontSize: fuentes.bodyLg,
-    fontWeight: '700',
-  },
-  headerSub: {
-    fontSize: fuentes.caption,
-    marginTop: 2,
-  },
-  metricasRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  metrica: {
-    flex: 1,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    gap: 2,
-  },
-  canalesBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  metricaValor: {
-    fontSize: fuentes.body,
-    fontWeight: 'bold',
-    marginTop: 2,
-  },
-  metricaValorSmall: {
-    fontSize: fuentes.small,
-    fontWeight: 'bold',
-    marginTop: 2,
-    maxWidth: '100%',
-  },
-  metricaLabel: {
-    fontSize: fuentes.caption,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  progresoContainer: {
-    gap: 6,
-  },
-  progresoHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progresoLabel: {
-    fontSize: fuentes.caption,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  progresoValor: {
-    fontSize: fuentes.small,
-    fontWeight: 'bold',
-  },
-  progresoBar: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progresoFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  progresoCompletoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  progresoCompleto: {
-    fontSize: fuentes.caption,
-    fontWeight: '700',
-  },
-  tarjetaFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    paddingTop: 12,
-  },
-  footerText: {
-    fontSize: fuentes.small,
-    fontWeight: '600',
-  },
-  footerTotal: {
-    fontSize: fuentes.body,
-    fontWeight: 'bold',
-  },
-  notasContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderTopWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-  },
-  capturaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderTopWidth: 1,
-    paddingTop: 12,
-  },
-  capturaText: {
-    flex: 1,
-    fontSize: fuentes.small,
-    fontWeight: '600',
-  },
-  notasText: {
-    flex: 1,
-    fontSize: fuentes.small,
-    fontStyle: 'italic',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderRadius: 10,
-    marginBottom: 14,
-  },
-  backButtonText: {
-    fontSize: fuentes.small,
-    fontWeight: '600',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 32,
-  },
-  canalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-  },
-  modificarBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    alignSelf: 'flex-end',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-  },
-  modificarBtnText: {
-    color: '#fff',
-    fontSize: fuentes.body,
-    fontWeight: 'bold',
-  },
-  canalLabel: {
-    fontSize: fuentes.small,
-    fontWeight: '600',
-  },
-  canalInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    minWidth: 110,
-  },
-  canalInputReadonly: {
-    backgroundColor: '#c8c8c8',
-  },
-  canalInput: {
-    flex: 1,
-    fontSize: fuentes.body,
-    fontWeight: '700',
-    paddingVertical: 8,
-  },
-  canalUnit: {
-    fontSize: fuentes.caption,
-    fontWeight: '600',
-    marginLeft: 4,
-  },
-});
-
-const modalStyles = StyleSheet.create({
-  content: {
-    borderRadius: 20,
-    padding: 24,
-    gap: 10,
-    alignItems: 'center',
-    maxHeight: '90%',
-  },
-  confirmContent: {
-    width: '80%',
-    maxWidth: 360,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    gap: 12,
-  },
-  title: {
-    fontSize: fuentes.title,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: fuentes.small,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  message: {
-    fontSize: fuentes.body,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 8,
-  },
-  lista: {
-    width: '100%',
-    maxHeight: 360,
-  },
-  listaContent: {
-    gap: 10,
-    paddingVertical: 4,
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-    marginTop: 8,
-  },
-});
