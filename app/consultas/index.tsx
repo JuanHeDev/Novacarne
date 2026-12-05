@@ -53,6 +53,13 @@ export default function Consultas() {
               <Text style={[styles.optionText, { color: colors.text }]}>Perfiles</Text>
             </TouchableOpacity>
           )}
+
+          {esAdmin && (
+            <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/sucursales')}>
+              <MaterialCommunityIcons name="store" size={buttonIconSize} color={colors.accent} />
+              <Text style={[styles.optionText, { color: colors.text }]}>Sucursales</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
