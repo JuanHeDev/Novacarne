@@ -14,6 +14,7 @@ import ProgresoCanales from '../../components/lotes/ProgresoCanales';
 import { LoteEntrada, PesoEditable, Preliminar, formatNum } from '../../components/lotes/helpers';
 import { styles } from '../../components/lotes/styles';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
@@ -44,13 +45,20 @@ export default function ConsultaLotes() {
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
 
-  const fetchPreliminares = async () => {
+  // ids: lotes preliminares visibles para la sucursal (null = administrador, ve todos)
+  const fetchPreliminares = async (ids: string[] | null) => {
     setCargando(true);
-    const { data, error } = await supabase
+    if (ids && ids.length === 0) {
+      setPreliminares([]);
+      setCargando(false);
+      return;
+    }
+    let consulta = supabase
       .from('preliminar_lote')
       .select('*')
-      .is('deleted_at', null)
-      .order('fecha_compra', { ascending: false });
+      .is('deleted_at', null);
+    if (ids) consulta = consulta.in('id', ids);
+    const { data, error } = await consulta.order('fecha_compra', { ascending: false });
     if (!error && data) setPreliminares(data);
     else if (error) console.error('Error fetching preliminar_lote:', JSON.stringify(error, null, 2));
     setCargando(false);
@@ -58,23 +66,28 @@ export default function ConsultaLotes() {
 
   const fetchEntradas = async (preliminarId: string) => {
     setCargandoEntradas(true);
-    const { data, error } = await supabase
+    let consulta = supabase
       .from('lotes_entrada')
       .select('*, sucursales(nombre)')
-      .eq('preliminar_lote_id', preliminarId)
-      .order('fecha_recepcion', { ascending: false });
+      .eq('preliminar_lote_id', preliminarId);
+    const perfil = await getPerfil();
+    if (perfil && perfil.rol !== 'administrador') consulta = consulta.eq('sucursal_id', perfil.sucursal_id);
+    const { data, error } = await consulta.order('fecha_recepcion', { ascending: false });
     if (!error && data) setEntradas(data);
     else if (error) console.error('Error fetching lotes_entrada:', JSON.stringify(error, null, 2));
     setCargandoEntradas(false);
   };
 
   const fetchCanalesPorPreliminar = async () => {
-    const { data, error } = await supabase
+    let consulta = supabase
       .from('lotes_entrada')
       .select('preliminar_lote_id, cantidad_canales');
+    const perfil = await getPerfil();
+    if (perfil && perfil.rol !== 'administrador') consulta = consulta.eq('sucursal_id', perfil.sucursal_id);
+    const { data, error } = await consulta;
     if (error) {
       console.error('Error fetching lotes_entrada (conteo):', JSON.stringify(error, null, 2));
-      return;
+      return {};
     }
     const mapa: Record<string, number> = {};
     (data || []).forEach(le => {
@@ -82,6 +95,7 @@ export default function ConsultaLotes() {
       if (k) mapa[k] = (mapa[k] || 0) + (le.cantidad_canales ?? 0);
     });
     setCanalesPorPreliminar(mapa);
+    return mapa;
   };
 
   const handleSeleccionar = (p: Preliminar) => {
@@ -178,8 +192,13 @@ export default function ConsultaLotes() {
   };
 
   useEffect(() => {
-    fetchPreliminares();
-    fetchCanalesPorPreliminar();
+    (async () => {
+      const perfil = await getPerfil();
+      const admin = perfil?.rol === 'administrador';
+      const mapa = await fetchCanalesPorPreliminar();
+      // Sucursal: solo los preliminares con lotes capturados por ella
+      await fetchPreliminares(admin ? null : Object.keys(mapa));
+    })();
   }, []);
 
   return (

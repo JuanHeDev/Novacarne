@@ -13,6 +13,12 @@ import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
 
 type TurnoAbierto = { id: string; fecha_apertura: string };
+type TurnoGlobal = {
+  id: string;
+  fecha_apertura: string;
+  sucursales: { nombre: string } | null;
+  perfiles: { nombre_completo: string } | null;
+};
 
 export default function AbrirTurno() {
   const router = useRouter();
@@ -21,6 +27,8 @@ export default function AbrirTurno() {
   const tipo = useTipografia();
 
   const [cargando, setCargando] = useState(true);
+  const [esAdmin, setEsAdmin] = useState(false);
+  const [turnosGlobal, setTurnosGlobal] = useState<TurnoGlobal[]>([]);
   const [sucursalId, setSucursalId] = useState<string | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
   const [turnoAbierto, setTurnoAbierto] = useState<TurnoAbierto | null>(null);
@@ -37,7 +45,17 @@ export default function AbrirTurno() {
       const sucursal = perfil?.sucursal_id ?? null;
       setUsuarioId(uid);
       setSucursalId(sucursal);
-      if (sucursal) {
+      const admin = perfil?.rol === 'administrador';
+      setEsAdmin(admin);
+      if (admin) {
+        // El admin ve los turnos abiertos de todas las sucursales (RLS: turnos_select)
+        const { data } = await supabase
+          .from('turnos')
+          .select('id, fecha_apertura, sucursales(nombre), perfiles(nombre_completo)')
+          .eq('estado', 'abierto')
+          .order('fecha_apertura', { ascending: false });
+        if (activo) setTurnosGlobal((data as unknown as TurnoGlobal[]) ?? []);
+      } else if (sucursal) {
         const { data } = await supabase
           .from('turnos')
           .select('id, fecha_apertura')
@@ -106,6 +124,26 @@ export default function AbrirTurno() {
 
           {cargando ? (
             <Text style={[styles.info, { color: colors.muted }]}>Cargando…</Text>
+          ) : esAdmin ? (
+            <>
+              <Text style={[styles.info, { color: colors.muted }]}>
+                El administrador no opera la caja. El turno lo abre el cajero con su propio perfil.
+              </Text>
+              <Text style={[styles.label, { color: colors.text }]}>Turnos abiertos por sucursal</Text>
+              {turnosGlobal.length === 0 ? (
+                <Text style={[styles.info, { color: colors.muted }]}>No hay turnos abiertos.</Text>
+              ) : (
+                turnosGlobal.map(t => (
+                  <View key={t.id} style={[styles.turnoFila, { borderColor: colors.border }]}>
+                    <Text style={[styles.turnoSucursal, { color: colors.text }]}>{t.sucursales?.nombre ?? 'Sin sucursal'}</Text>
+                    <Text style={[styles.info, { color: colors.muted }]}>
+                      {t.perfiles?.nombre_completo ?? 'Sin cajero'} · desde {new Date(t.fecha_apertura).toLocaleString('es-MX')}
+                    </Text>
+                  </View>
+                ))
+              )}
+              <PrimaryButton label="Volver" variant="outline" onPress={() => router.back()} />
+            </>
           ) : turnoAbierto ? (
             <>
               <View style={[styles.estado, { backgroundColor: colors.success + '22' }]}>
@@ -158,7 +196,8 @@ export default function AbrirTurno() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { alignItems: 'center', padding: 24 },
+  // Centrado vertical como en inicio; paddingTop deja libre el header absoluto (avatar/menú).
+  scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingTop: 120, paddingBottom: 24 },
   card: { borderRadius: 20, borderWidth: 1, padding: 28, gap: 14, alignItems: 'stretch' },
   iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   titulo: { fontWeight: '700', textAlign: 'center' },
@@ -167,4 +206,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   estado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 10 },
   estadoTexto: { fontWeight: '700', fontSize: 15 },
+  turnoFila: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  turnoSucursal: { fontWeight: '700', fontSize: 15 },
 });
