@@ -78,9 +78,11 @@ export default function ProductoScreen() {
       es_insumo: insumo,
     };
 
-    const { error } = await supabase
+    const { data: nuevo, error } = await supabase
       .from('productos')
-      .insert(payload);
+      .insert(payload)
+      .select('codigo')
+      .single();
 
     if (error) {
       setAlertTipo('error');
@@ -97,7 +99,7 @@ export default function ProductoScreen() {
 
     setAlertTipo('success');
     setAlertTitle('Registrado');
-    setAlertMessage('Producto registrado correctamente.');
+    setAlertMessage(`Producto registrado con código ${nuevo?.codigo}.`);
     setAlertVisible(true);
   };
 

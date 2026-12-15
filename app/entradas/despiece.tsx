@@ -17,6 +17,7 @@ import { useTipografia } from '../../hooks/useTipografia';
 
 interface ProductoDespiece {
   id: string;
+  codigo: string;
   nombre: string;
   categoria: string;
   sub_categoria: string | null;
@@ -89,7 +90,7 @@ export default function Despiece() {
     setCargandoProductos(true);
     const { data, error } = await supabase
       .from('productos')
-      .select('id, nombre, categoria, sub_categoria')
+      .select('id, codigo, nombre, categoria, sub_categoria')
       .eq('categoria', 'carnes')
       .is('deleted_at', null)
       .order('nombre', { ascending: true });
@@ -436,7 +437,10 @@ export default function Despiece() {
                       onPress={() => handleSelectCorte(c.nombre)}
                     >
                       <MaterialCommunityIcons name="food-steak" size={24} color={c.nombre === corte ? colors.onAccent : colors.accent} />
-                      <Text style={[styles.corteName, { color: c.nombre === corte ? colors.onAccent : colors.text }]}>{c.nombre}</Text>
+                      <View>
+                        <Text style={[styles.corteCodigo, { color: c.nombre === corte ? colors.onAccent : colors.muted }]}>{c.codigo}</Text>
+                        <Text style={[styles.corteName, { color: c.nombre === corte ? colors.onAccent : colors.text }]}>{c.nombre}</Text>
+                      </View>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -635,6 +639,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', borderWidth: 2, flexDirection: 'row', gap: 10,
   },
   corteName: { fontSize: fuentes.small, fontWeight: '600' },
+  corteCodigo: { fontSize: fuentes.caption, fontWeight: '700' },
   pesoContainer: { marginTop: 16 },
   pesoInput: {
     width: '100%', height: 50, borderWidth: 1, borderRadius: 12,

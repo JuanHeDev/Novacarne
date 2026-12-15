@@ -15,8 +15,10 @@ import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 import { useTipografia } from '../../hooks/useTipografia';
+import * as DocumentPicker from 'expo-document-picker';
+import { CambioPrecio, MIME_XLSX, exportarPrecios, leerPreciosExcel } from '../../lib/preciosExcel';
 
-const categorias = ['Carnes', 'Embutidos', 'Limpieza', 'Empaque', 'Otros'];
+
 const unidades = ['kg', 'pzas'];
 
 const formatNum = (n: number, decimals = 2) =>
@@ -24,6 +26,7 @@ const formatNum = (n: number, decimals = 2) =>
 
 interface Producto {
   id: string;
+  codigo: string;
   nombre: string;
   categoria: string;
   unidad_medida: string;
@@ -39,7 +42,7 @@ export default function ConsultaProductos() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [cargando, setCargando] = useState(true);
   const [filtroCategoria, setFiltroCategoria] = useState('');
-  const [mostrarEliminados, setMostrarEliminados] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
   // Solo el administrador puede editar, archivar y restaurar (también lo exige RLS)
   const [esAdmin, setEsAdmin] = useState(false);
 
@@ -62,6 +65,10 @@ export default function ConsultaProductos() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
 
+  // Cambios masivos de precio (Excel)
+  const [descargando, setDescargando] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
+  const [importacion, setImportacion] = useState<{ cambios: CambioPrecio[]; errores: string[] } | null>(null);
 
   const cardWidth = isWeb ? 700 : isTablet ? 600 : width * 0.92;
   const titleSize = useTipografia().heading;
@@ -80,9 +87,15 @@ export default function ConsultaProductos() {
     setCargando(false);
   };
 
+  // Categorías existentes en la base (sin repetir por mayúsculas); alimentan el filtro y la edición
+  const categoriasExistentes = Array.from(
+    new Map(productos.filter(p => p.categoria).map(p => [p.categoria.toLowerCase(), p.categoria])).values()
+  ).sort((a, b) => a.localeCompare(b));
+
   const productosVisibles = productos.filter(p => {
     if (filtroCategoria && p.categoria.toLowerCase() !== filtroCategoria.toLowerCase()) return false;
-    if (!mostrarEliminados && p.deleted_at) return false;
+    if (busqueda.trim() && !p.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())) return false;
+    if (p.deleted_at) return false;
     return true;
   });
 
@@ -169,6 +182,63 @@ export default function ConsultaProductos() {
     setEditProducto(null);
   };
 
+  const mostrarAlerta = (title: string, message: string) => {
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertVisible(true);
+  };
+
+  const handleDescargarPrecios = async () => {
+    setDescargando(true);
+    try {
+      await exportarPrecios(productos.filter(p => !p.deleted_at));
+    } catch (e) {
+      mostrarAlerta('Error al descargar', String(e));
+    }
+    setDescargando(false);
+  };
+
+  const handleSeleccionarArchivo = async () => {
+    const res = await DocumentPicker.getDocumentAsync({ type: [MIME_XLSX, 'application/vnd.ms-excel'], copyToCacheDirectory: true });
+    if (res.canceled) return;
+    try {
+      const { cambios, errores } = await leerPreciosExcel(res.assets[0]);
+      const activos = new Map(productos.filter(p => !p.deleted_at).map(p => [p.codigo, p]));
+      const validos: CambioPrecio[] = [];
+      cambios.forEach(c => {
+        const p = activos.get(c.codigo);
+        if (!p) errores.push(`Código no encontrado: ${c.codigo}`);
+        else if (p.precio_venta !== c.precio_venta) validos.push({ id: p.id, precio_venta: c.precio_venta });
+      });
+      if (validos.length === 0 && errores.length === 0) {
+        mostrarAlerta('Sin cambios', 'El archivo no tiene precios distintos a los actuales.');
+        return;
+      }
+      setImportacion({ cambios: validos, errores });
+    } catch (e) {
+      mostrarAlerta('Error al leer el archivo', String(e));
+    }
+  };
+
+  const handleAplicarPrecios = async () => {
+    if (!esAdmin || !importacion) return;
+    setSubiendo(true);
+    const actualizados = new Map<string, number>();
+    let fallidos = 0;
+    for (const c of importacion.cambios) {
+      const { error } = await supabase.from('productos').update({ precio_venta: c.precio_venta }).eq('id', c.id);
+      if (error) fallidos++;
+      else actualizados.set(c.id, c.precio_venta);
+    }
+    setProductos(prev => prev.map(p => actualizados.has(p.id) ? { ...p, precio_venta: actualizados.get(p.id)! } : p));
+    setSubiendo(false);
+    setImportacion(null);
+    const partes = [`${actualizados.size} precios actualizados`];
+    if (fallidos) partes.push(`${fallidos} con error`);
+    if (importacion.errores.length) partes.push(`Omitidas: ${importacion.errores.length} filas`);
+    mostrarAlerta(fallidos ? 'Actualización parcial' : 'Precios actualizados', partes.join('\n'));
+  };
+
   const pickerSelect = (item: string) => {
     if (pickerTarget === 'editCategoria') setEditCategoria(item);
     else if (pickerTarget === 'editUnidad') setEditUnidad(item);
@@ -202,11 +272,25 @@ export default function ConsultaProductos() {
 
           <Image source={require('../../assets/images/consultas/producto.png')} style={styles.cardIcon} contentFit="contain" />
 
+          <AppTextField
+            placeholder="Buscar por nombre"
+            value={busqueda}
+            onChangeText={v => { setBusqueda(v); setPagina(1); }}
+            autoCorrect={false}
+          />
+
+          <View style={styles.filtroRow}>
+            <PrimaryButton variant="outline" label={descargando ? 'Descargando...' : 'Descargar precios'} onPress={handleDescargarPrecios} disabled={descargando} style={{ flex: 1 }} />
+            {esAdmin && (
+              <PrimaryButton label={subiendo ? 'Subiendo...' : 'Subir precios'} onPress={handleSeleccionarArchivo} disabled={subiendo} style={{ flex: 1 }} />
+            )}
+          </View>
+
           <View style={styles.filtroRow}>
             <Text style={[styles.filtroLabel, { color: colors.text }]}>Filtrar:</Text>
             <TouchableOpacity
               style={[styles.filtroDropdown, { borderColor: colors.accent }]}
-              onPress={() => { setPickerItems(categorias); setPickerTitle('Filtrar por categoría'); setPickerTarget('filtro'); setPickerVisible(true); }}
+              onPress={() => { setPickerItems(categoriasExistentes); setPickerTitle('Filtrar por categoría'); setPickerTarget('filtro'); setPickerVisible(true); }}
             >
               <Text style={[filtroCategoria ? { color: colors.text } : { color: colors.muted }, { fontSize: fuentes.small }]}>
                 {filtroCategoria || 'Todas las categorías'}
@@ -218,16 +302,6 @@ export default function ConsultaProductos() {
                 <MaterialCommunityIcons name="close-circle" size={20} color={colors.accent} />
               </TouchableOpacity>
             )}
-          </View>
-
-          <View style={styles.filtroRow}>
-            <Text style={[styles.filtroLabel, { color: colors.text }]}>Mostrar eliminados</Text>
-            <Switch
-              value={mostrarEliminados}
-              onValueChange={v => { setMostrarEliminados(v); setPagina(1); }}
-              trackColor={{ false: colors.muted, true: colors.accent }}
-              thumbColor={mostrarEliminados ? colors.onAccent : colors.border}
-            />
           </View>
 
           {cargando ? (
@@ -248,6 +322,9 @@ export default function ConsultaProductos() {
                         {p.nombre}
                       </Text>
                       <View style={styles.badges}>
+                        <View style={[styles.badge, { backgroundColor: colors.accent }]}>
+                          <Text style={[styles.badgeText, { color: colors.onAccent }]}>{p.codigo}</Text>
+                        </View>
                         <View style={[styles.badge, { backgroundColor: colors.accent + '22' }]}>
                           <MaterialCommunityIcons name="tag-text-outline" size={13} color={colors.accent} />
                           <Text style={[styles.badgeText, { color: colors.accent }]}>{p.categoria}</Text>
@@ -332,7 +409,7 @@ export default function ConsultaProductos() {
         <Text style={[modalStyles.fieldLabel, { color: colors.text }]}>Categoría</Text>
         <TouchableOpacity
           style={[styles.dropdown, { borderColor: colors.accent }]}
-          onPress={() => { setPickerItems(categorias); setPickerTitle('Seleccionar categoría'); setPickerTarget('editCategoria'); setPickerVisible(true); }}
+          onPress={() => { setPickerItems(categoriasExistentes); setPickerTitle('Seleccionar categoría'); setPickerTarget('editCategoria'); setPickerVisible(true); }}
         >
           <View style={styles.dropdownLeft}>
             <MaterialCommunityIcons name="tag-text-outline" size={20} color={colors.accent} />
@@ -399,6 +476,24 @@ export default function ConsultaProductos() {
         <TouchableOpacity style={[modalStyles.pickerCancel, { borderTopColor: colors.accent + '22' }]} onPress={() => setPickerVisible(false)}>
           <Text style={[modalStyles.pickerCancelText, { color: colors.accent }]}>Cancelar</Text>
         </TouchableOpacity>
+      </AppModal>
+
+      {/* ——— CONFIRMAR CAMBIO MASIVO DE PRECIOS ——— */}
+      <AppModal visible={importacion !== null} onRequestClose={() => !subiendo && setImportacion(null)} width={isMobile ? width * 0.9 : 450} style={modalStyles.content}>
+        <Text style={[modalStyles.title, { color: colors.text }]}>Cambiar precios</Text>
+        <Text style={[modalStyles.subtitle, { color: colors.text + '99', textAlign: 'center' }]}>
+          {`Se actualizarán ${importacion?.cambios.length ?? 0} precios.`}
+          {importacion?.errores.length ? `\n${importacion.errores.length} filas se omitirán por error.` : ''}
+        </Text>
+        {importacion?.errores.length ? (
+          <Text style={{ color: colors.danger, fontSize: fuentes.caption, alignSelf: 'flex-start' }} numberOfLines={6}>
+            {importacion.errores.slice(0, 5).join('\n')}
+          </Text>
+        ) : null}
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="Cancelar" onPress={() => setImportacion(null)} disabled={subiendo} style={{ flex: 1 }} />
+          <PrimaryButton label={subiendo ? 'Guardando...' : 'Aplicar'} onPress={handleAplicarPrecios} disabled={subiendo || !importacion?.cambios.length} style={{ flex: 1 }} />
+        </View>
       </AppModal>
 
       <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
