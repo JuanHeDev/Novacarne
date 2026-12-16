@@ -1,7 +1,7 @@
 import AppModal from '../../components/ui/AppModal';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
@@ -9,9 +9,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 import { useTipografia } from '../../hooks/useTipografia';
-
-const categorias = ['carnes', 'subcerdo', 'embutidos', 'lacteos', 'bimbo'];
-const unidades = ['kg', 'pzas'];
 
 function generarCode128(): string {
   const prefijo = '28';
@@ -30,6 +27,29 @@ export default function ProductoScreen() {
   const [categoria, setCategoria] = useState('');
   const [unidad, setUnidad] = useState('');
   const [insumo, setInsumo] = useState(false);
+
+  // Categorías y unidades existentes en la base, sin repetir por mayúsculas
+  const [categorias, setCategorias] = useState<string[]>([]);
+  const [unidades, setUnidades] = useState<string[]>([]);
+
+  useEffect(() => {
+    const cargarOpciones = async () => {
+      const { data, error } = await supabase
+        .from('productos')
+        .select('categoria, unidad_medida')
+        .is('deleted_at', null);
+      if (error) {
+        console.error('Error fetching categorías/unidades:', JSON.stringify(error, null, 2));
+        return;
+      }
+      const unicos = (campo: 'categoria' | 'unidad_medida') =>
+        Array.from(new Map((data ?? []).map(p => p[campo]).filter(Boolean).map(v => [v.toLowerCase(), v])).values())
+          .sort((a, b) => a.localeCompare(b));
+      setCategorias(unicos('categoria'));
+      setUnidades(unicos('unidad_medida'));
+    };
+    cargarOpciones();
+  }, []);
 
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerItems, setPickerItems] = useState<string[]>([]);
@@ -54,14 +74,20 @@ export default function ProductoScreen() {
       return;
     }
 
-    const { data: existente } = await supabase
+    // limit(1) en vez de maybeSingle: maybeSingle falla si ya hay duplicados en la base
+    const { data: coincidencias } = await supabase
       .from('productos')
       .select('id')
       .ilike('nombre', nombre.trim())
       .is('deleted_at', null)
-      .maybeSingle();
+      .limit(1);
 
-    if (existente) {
+    if (coincidencias && coincidencias.length > 0) {
+      setNombre('');
+      setCategoria('');
+      setUnidad('');
+      setInsumo(false);
+
       setAlertTipo('error');
       setAlertTitle('Producto ya existe');
       setAlertMessage(`Ya existe un producto registrado con el nombre "${nombre.trim()}".`);
