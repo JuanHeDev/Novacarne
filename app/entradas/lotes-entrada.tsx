@@ -177,6 +177,8 @@ export default function LotesEntrada() {
       preliminar_lote_id: preliminarId,
       sucursal_id: sucursalId,
       pesos_canales: pesosCanales.length > 0 ? pesosCanales : null,
+      // peso_total_lote es generada desde peso_bruto; pesoTotal ya viene neto de tara por canal
+      peso_bruto: pesoTotal > 0 ? pesoTotal : null,
       capturado_por: usuarioCaptura || null,
     };
 

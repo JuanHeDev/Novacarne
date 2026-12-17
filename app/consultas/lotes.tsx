@@ -1,10 +1,12 @@
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
+import CampoFecha from '../../components/ui/CampoFecha';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import ConfirmarModificacionModal from '../../components/lotes/ConfirmarModificacionModal';
 import EditarCanalesModal from '../../components/lotes/EditarCanalesModal';
@@ -19,12 +21,27 @@ import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
 export default function ConsultaLotes() {
+  const router = useRouter();
   const { width, isWeb, isTablet } = useBreakpoint();
   const { isDark, colors } = useTheme();
 
   const [preliminares, setPreliminares] = useState<Preliminar[]>([]);
   const [cargando, setCargando] = useState(true);
   const [seleccionado, setSeleccionado] = useState<Preliminar | null>(null);
+
+  // Filtros en AAAA-MM-DD (vacío = sin filtro)
+  const [filtroDia, setFiltroDia] = useState('');
+  const [filtroDesde, setFiltroDesde] = useState('');
+  const [filtroHasta, setFiltroHasta] = useState('');
+  const hayFiltro = !!(filtroDia || filtroDesde || filtroHasta);
+  const preliminaresFiltrados = preliminares.filter(p => {
+    const d = new Date(p.fecha_compra);
+    const f = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (filtroDia) return f === filtroDia;
+    if (filtroDesde && f < filtroDesde) return false;
+    if (filtroHasta && f > filtroHasta) return false;
+    return true;
+  });
 
   const [entradas, setEntradas] = useState<LoteEntrada[]>([]);
   const [cargandoEntradas, setCargandoEntradas] = useState(false);
@@ -204,24 +221,51 @@ export default function ConsultaLotes() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <Header showBack />
+      {/* En el desglose, el botón de regreso del header vuelve a la lista de preliminares */}
+      <Header showBack onBackPress={seleccionado ? handleVolver : () => router.back()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {seleccionado === null ? (
           <View style={{ width: cardWidth }}>
             <Text style={[styles.pageTitle, { color: colors.text }]}>Lotes preliminares</Text>
 
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <View style={{ flex: 1, minWidth: 150 }}>
+                <CampoFecha
+                  modo="dia"
+                  desde={filtroDia}
+                  hasta={filtroDia}
+                  onChange={(d) => { setFiltroDia(d); setFiltroDesde(''); setFiltroHasta(''); }}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 200 }}>
+                <CampoFecha
+                  modo="rango"
+                  desde={filtroDesde}
+                  hasta={filtroHasta}
+                  onChange={(d, h) => { setFiltroDesde(d); setFiltroHasta(h); setFiltroDia(''); }}
+                />
+              </View>
+              <TouchableOpacity
+                disabled={!hayFiltro}
+                onPress={() => { setFiltroDia(''); setFiltroDesde(''); setFiltroHasta(''); }}
+                style={{ alignSelf: 'flex-end', height: 46, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderRadius: 12, borderColor: colors.accent + '44', backgroundColor: colors.card, opacity: hayFiltro ? 1 : 0.5 }}
+              >
+                <Text style={{ color: colors.accent, fontSize: fuentes.small, fontWeight: '600' }}>Limpiar</Text>
+              </TouchableOpacity>
+            </View>
+
             {cargando ? (
               <SkeletonList count={3} height={96} />
-            ) : preliminares.length === 0 ? (
+            ) : preliminaresFiltrados.length === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="pig" size={48} color={colors.text + '44'} />
                 <Text style={{ color: colors.muted, textAlign: 'center', fontSize: fuentes.small, marginTop: 8 }}>
-                  No hay lotes preliminares registrados.
+                  {preliminares.length === 0 ? 'No hay lotes preliminares registrados.' : 'Ningún lote coincide con el filtro.'}
                 </Text>
               </View>
             ) : (
-              preliminares.map(p => (
+              preliminaresFiltrados.map(p => (
                 <PreliminarCard
                   key={p.id}
                   preliminar={p}
@@ -233,10 +277,6 @@ export default function ConsultaLotes() {
           </View>
         ) : (
           <View style={{ width: cardWidth }}>
-            <TouchableOpacity style={[styles.backButton, { borderColor: colors.accent + '44' }]} onPress={handleVolver}>
-              <MaterialCommunityIcons name="arrow-left" size={18} color={colors.accent} />
-              <Text style={[styles.backButtonText, { color: colors.accent }]}>Lotes preliminares</Text>
-            </TouchableOpacity>
 
             <View style={[styles.tarjeta, { backgroundColor: colors.card, borderColor: colors.accent + '55' }]}>
               <View style={styles.tarjetaHeader}>
