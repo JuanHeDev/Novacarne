@@ -12,6 +12,9 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
 
+const mensajeSinAutorizar = 'Este dispositivo no está autorizado para caja. Pide al administrador que lo registre en Consultas > Dispositivos.';
+const esSinAutorizar = (m: string) => /row-level security|no está autorizado/i.test(m);
+
 type TurnoAbierto = { id: string; fecha_apertura: string };
 type TurnoGlobal = {
   id: string;
@@ -96,7 +99,7 @@ export default function AbrirTurno() {
       const yaAbierto = error.code === '23505';
       setAlerta({
         titulo: yaAbierto ? 'Turno ya abierto' : 'No se pudo abrir el turno',
-        mensaje: yaAbierto ? 'Esta sucursal ya tiene un turno abierto.' : error.message,
+        mensaje: yaAbierto ? 'Esta sucursal ya tiene un turno abierto.' : esSinAutorizar(error.message) ? mensajeSinAutorizar : error.message,
         tipo: 'error',
       });
       return;
@@ -153,6 +156,7 @@ export default function AbrirTurno() {
               <Text style={[styles.info, { color: colors.muted }]}>
                 Desde {new Date(turnoAbierto.fecha_apertura).toLocaleString('es-MX')}
               </Text>
+              <PrimaryButton label="Ir al punto de venta" onPress={() => router.push('/caja/punto-venta')} />
               <PrimaryButton label="Volver" variant="outline" onPress={() => router.back()} />
             </>
           ) : (

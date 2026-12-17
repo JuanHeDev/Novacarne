@@ -6,8 +6,9 @@ import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-nativ
 import { useTheme } from '../../contexts/ThemeContext';
 import Header from '../../components/Header';
 import { getPerfil } from '../../lib/perfil';
-import { fuentes } from '../../lib/tipografia';
 import { useTipografia } from '../../hooks/useTipografia';
+
+const GAP = 12;
 
 export default function Consultas() {
   const router = useRouter();
@@ -24,8 +25,18 @@ export default function Consultas() {
   }, []);
 
   const cardWidth = isWeb ? 500 : isTablet ? 450 : width * 0.9;
-  const buttonIconSize = isWeb ? 48 : isTablet ? 40 : 36;
+  const tileSize = (cardWidth - 48 - GAP) / 2; // card con padding 24 a cada lado
+  const iconSize = isWeb ? 48 : isTablet ? 40 : 36;
   const titleSize = useTipografia().title;
+
+  const opciones: { nombre: string; icono: string; ruta: string; visible: boolean }[] = [
+    { nombre: 'Productos', icono: 'package-variant', ruta: '/consultas/producto', visible: true },
+    { nombre: 'Lotes', icono: 'pig', ruta: '/consultas/lotes', visible: true },
+    { nombre: 'Inventario', icono: 'warehouse', ruta: '/consultas/inventario', visible: true },
+    { nombre: 'Perfiles', icono: 'account-group', ruta: '/consultas/perfiles', visible: esAdmin },
+    { nombre: 'Sucursales', icono: 'store', ruta: '/consultas/sucursales', visible: esAdmin },
+    { nombre: 'Dispositivos', icono: 'tablet', ruta: '/consultas/dispositivos', visible: esAdmin },
+  ];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -37,29 +48,20 @@ export default function Consultas() {
         <View style={[styles.card, { backgroundColor: colors.card, width: cardWidth }]}>
           <Text style={[styles.cardTitle, { color: colors.text, fontSize: titleSize }]}>Consultas</Text>
 
-          <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/producto')}>
-            <MaterialCommunityIcons name="package-variant" size={buttonIconSize} color={colors.accent} />
-            <Text style={[styles.optionText, { color: colors.text }]}>Productos</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/lotes')}>
-            <MaterialCommunityIcons name="pig" size={buttonIconSize} color={colors.accent} />
-            <Text style={[styles.optionText, { color: colors.text }]}>Lotes</Text>
-          </TouchableOpacity>
-
-          {esAdmin && (
-            <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/perfiles')}>
-              <MaterialCommunityIcons name="account-group" size={buttonIconSize} color={colors.accent} />
-              <Text style={[styles.optionText, { color: colors.text }]}>Perfiles</Text>
-            </TouchableOpacity>
-          )}
-
-          {esAdmin && (
-            <TouchableOpacity style={[styles.optionButton, { borderColor: colors.accent }]} onPress={() => router.push('/consultas/sucursales')}>
-              <MaterialCommunityIcons name="store" size={buttonIconSize} color={colors.accent} />
-              <Text style={[styles.optionText, { color: colors.text }]}>Sucursales</Text>
-            </TouchableOpacity>
-          )}
+          <View style={styles.grid}>
+            {opciones.filter(o => o.visible).map(o => (
+              <TouchableOpacity
+                key={o.nombre}
+                accessibilityLabel={o.nombre}
+                onPress={() => router.push(o.ruta as never)}
+                activeOpacity={0.7}
+                style={[styles.tile, { width: tileSize, height: tileSize, borderColor: colors.accent, backgroundColor: colors.accent + '10' }]}
+              >
+                <MaterialCommunityIcons name={o.icono as never} size={iconSize} color={colors.accent} />
+                <Text style={[styles.optionText, { color: colors.text }]}>{o.nombre}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </View>
     </View>
@@ -77,7 +79,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 20,
-    padding: 32,
+    padding: 24,
     alignItems: 'center',
     alignSelf: 'center',
     gap: 20,
@@ -85,20 +87,24 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 8,
   },
-  optionButton: {
+  grid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GAP,
+    justifyContent: 'center',
+  },
+  tile: {
     alignItems: 'center',
-    width: '100%',
-    paddingVertical: 18,
-    paddingHorizontal: 24,
-    borderRadius: 14,
+    justifyContent: 'center',
+    gap: 12,
+    borderRadius: 16,
     borderWidth: 2,
-    gap: 16,
+    padding: 8,
   },
   optionText: {
-    fontSize: fuentes.heading,
+    fontSize: 15,
     fontWeight: '600',
+    textAlign: 'center',
   },
 });

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createClient } from '@supabase/supabase-js'
 import { AppState, Platform } from 'react-native'
 import 'react-native-url-polyfill/auto'
+import { getDispositivoId } from './dispositivoId'
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
@@ -31,7 +32,15 @@ function claveSesionWeb(): string {
   return `sb-novacarne-auth-${id}`;
 }
 
+// Cada petición lleva el identificador del dispositivo (ver supabase/migrations: fn_dispositivo_autorizado)
+const fetchConDispositivo: typeof fetch = async (url, init) => {
+  const headers = new Headers(init?.headers)
+  headers.set('x-dispositivo-id', await getDispositivoId())
+  return fetch(url, { ...init, headers })
+}
+
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
+  global: { fetch: fetchConDispositivo },
   auth: {
     storage: Platform.OS === 'web' ? storageSesionWeb : AsyncStorage,
     ...(Platform.OS === 'web' ? { storageKey: claveSesionWeb() } : {}),

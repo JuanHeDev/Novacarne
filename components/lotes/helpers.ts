@@ -17,6 +17,7 @@ export interface LoteEntrada {
   notas: string | null;
   sucursal_id: string | null;
   sucursales?: { nombre: string } | null;
+  captura_cerrada?: boolean;
   pesos_canales?: { num_canal: number; peso: number }[] | null;
   capturado_por?: string | null;
 }

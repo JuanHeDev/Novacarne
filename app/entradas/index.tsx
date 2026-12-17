@@ -35,6 +35,8 @@ export default function Entradas() {
     let activo = true;
     (async () => {
       const perfil = await getPerfil();
+      // El administrador no opera entradas; solo entra a la pantalla de despiece para ajustes
+      if (perfil?.rol === 'administrador') { router.replace('/'); return; }
       if (!perfil?.sucursal_id) return;
       // shortcut: solo revisa los últimos 50 lotes de la sucursal; sube el límite si hay pendientes más antiguos
       const { data: lotes } = await supabase

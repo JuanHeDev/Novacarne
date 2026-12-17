@@ -1,0 +1,292 @@
+import ExcelJS from 'exceljs/dist/exceljs.min.js';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
+import { LoteEntrada, formatNum } from '../components/lotes/helpers';
+import { supabase } from './supabase';
+
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export interface Movimiento {
+  fecha: string;
+  titulo: string;
+  detalle: string;
+  usuario: string | null;
+}
+
+export interface ResumenLote {
+  canales: number;
+  kgCanal: number;
+  kgCortes: number;
+  merma: number;
+}
+
+type Corte = { nombre: string; kg: number };
+
+const nombreProd = (p: { nombre: string } | { nombre: string }[] | null) =>
+  (Array.isArray(p) ? p[0]?.nombre : p?.nombre) ?? 'Sin producto';
+
+// Suma los kg por nombre de corte: "Lomo 12 kg · Costilla 8 kg"
+const textoCortes = (lista: Corte[]) => {
+  const suma = new Map<string, number>();
+  lista.forEach(c => suma.set(c.nombre, (suma.get(c.nombre) ?? 0) + c.kg));
+  return [...suma.entries()].map(([n, k]) => `${n} ${formatNum(k)} kg`).join(' · ') || 'Sin cortes';
+};
+
+// Historial de un lote: registro, cambios de canales, despieces y ajustes/eliminaciones con sus cortes y autor
+export async function fetchMovimientosLote(e: LoteEntrada): Promise<Movimiento[]> {
+  const [{ data: cambios }, { data: procs }, { data: ajs }, { data: cortes }] = await Promise.all([
+    supabase.from('lotes_entrada_cambios').select('created_at, antes, despues, usuario_nombre').eq('lote_id', e.id),
+    supabase.from('procesos_despiece').select('id, finalizado_at, peso_padre_kg, usuario_nombre').eq('lote_id', e.id).eq('estado', 'finalizado'),
+    supabase.from('ajustes_despiece').select('proceso_id, created_at, tipo, motivo, antes, usuario_nombre').eq('lote_id', e.id),
+    supabase.from('despiece_lote').select('proceso_id, peso_obtenido, productos(nombre)').eq('lote_id', e.id),
+  ]);
+
+  // Cortes actuales por periodo
+  const cortesDe = new Map<string, Corte[]>();
+  (cortes ?? []).forEach(c => cortesDe.set(c.proceso_id, [
+    ...(cortesDe.get(c.proceso_id) ?? []), { nombre: nombreProd(c.productos), kg: Number(c.peso_obtenido || 0) },
+  ]));
+
+  // Cortes del estado anterior a cada ajuste (están en la bitácora); sus nombres se buscan aparte
+  const cortesAntes = (a: { antes: unknown }) =>
+    ((a.antes as { cortes?: { producto_id: string; peso_obtenido: number }[] } | null)?.cortes ?? []);
+  const idsAntes = [...new Set((ajs ?? []).flatMap(a => cortesAntes(a).map(c => c.producto_id)))];
+  const { data: prods } = idsAntes.length
+    ? await supabase.from('productos').select('id, nombre').in('id', idsAntes)
+    : { data: [] as { id: string; nombre: string }[] };
+  const nombrePorId = new Map((prods ?? []).map(p => [p.id, p.nombre]));
+
+  const movs: Movimiento[] = [{
+    fecha: e.fecha_recepcion, titulo: 'Lote registrado', detalle: `${e.cantidad_canales} canales`, usuario: e.capturado_por ?? null,
+  }];
+  (cambios ?? []).forEach(c => {
+    const antes = (c.antes as { num_canal: number; peso: number }[] | null) ?? [];
+    const despues = (c.despues as { num_canal: number; peso: number }[] | null) ?? [];
+    const kgA = antes.reduce((s, p) => s + Number(p.peso || 0), 0);
+    const kgD = despues.reduce((s, p) => s + Number(p.peso || 0), 0);
+    movs.push({
+      fecha: c.created_at,
+      titulo: 'Canales editados',
+      detalle: `${antes.length} → ${despues.length} canales · ${formatNum(kgA)} → ${formatNum(kgD)} kg`,
+      usuario: c.usuario_nombre ?? null,
+    });
+  });
+  (procs ?? []).forEach(p => movs.push({
+    fecha: p.finalizado_at,
+    titulo: 'Despiece de periodo',
+    detalle: `${formatNum(Number(p.peso_padre_kg))} kg de canal → ${textoCortes(cortesDe.get(p.id) ?? [])}`,
+    usuario: p.usuario_nombre ?? null,
+  }));
+  (ajs ?? []).forEach(a => {
+    const antes = cortesAntes(a).map(c => ({ nombre: nombrePorId.get(c.producto_id) ?? 'Sin producto', kg: Number(c.peso_obtenido || 0) }));
+    const eliminado = a.tipo === 'eliminacion';
+    movs.push({
+      fecha: a.created_at,
+      titulo: eliminado ? 'Periodo eliminado' : 'Periodo ajustado',
+      detalle: eliminado
+        ? `Cortes: ${textoCortes(antes)} | Motivo: ${a.motivo}`
+        : `Antes: ${textoCortes(antes)} | Ahora: ${textoCortes(cortesDe.get(a.proceso_id) ?? [])} | Motivo: ${a.motivo}`,
+      usuario: a.usuario_nombre ?? null,
+    });
+  });
+
+  return movs.sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
+}
+
+// Totales de canal, kg y merma de uno o varios lotes
+export async function resumenLotes(lotes: { id: string; cantidad_canales: number; peso_total_lote: number }[]): Promise<ResumenLote> {
+  const ids = lotes.map(l => l.id);
+  const resumen: ResumenLote = {
+    canales: lotes.reduce((s, l) => s + (l.cantidad_canales || 0), 0),
+    kgCanal: 0, kgCortes: 0, merma: 0,
+  };
+  if (ids.length === 0) return resumen;
+
+  const [{ data: cortes }, { data: procs }] = await Promise.all([
+    supabase.from('despiece_lote').select('peso_obtenido').in('lote_id', ids),
+    supabase.from('procesos_despiece').select('peso_padre_kg').in('lote_id', ids).eq('estado', 'finalizado'),
+  ]);
+  resumen.kgCanal = lotes.reduce((s, l) => s + Number(l.peso_total_lote || 0), 0);
+  resumen.kgCortes = (cortes ?? []).reduce((s, c) => s + Number(c.peso_obtenido || 0), 0);
+  const kgProcesado = (procs ?? []).reduce((s, p) => s + Number(p.peso_padre_kg || 0), 0);
+  resumen.merma = Math.max(0, kgProcesado - resumen.kgCortes);
+  return resumen;
+}
+
+// ---------- Excel ----------
+
+// Colores de la app (tema claro, ver lib/preciosExcel.ts y ThemeContext)
+const COLOR = {
+  acento: 'FF170C79',
+  fondo: 'FFEFE3CA',
+  tarjeta: 'FFFFFFFF',
+  zebra: 'FFF7F1E3',
+  borde: 'FFCCCCCC',
+  suave: 'FF666666',
+  texto: 'FF1F2933',
+};
+
+const bytesABase64 = (bytes: Uint8Array) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+};
+
+interface Hoja {
+  nombre: string;
+  titulo: string;
+  subtitulo: string;
+  columnas: { titulo: string; ancho: number; formato?: string }[];
+  filas: (string | number | Date)[][];
+}
+
+const relleno = (argb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } });
+const bordeFino = () => {
+  const l = { style: 'thin' as const, color: { argb: COLOR.borde } };
+  return { top: l, bottom: l, left: l, right: l };
+};
+
+function escribirHoja(libro: ExcelJS.Workbook, h: Hoja) {
+  const ws = libro.addWorksheet(h.nombre, { views: [{ showGridLines: false }] });
+  h.columnas.forEach((c, i) => { ws.getColumn(i + 1).width = c.ancho; });
+  const ultima = h.columnas.length;
+
+  // Encabezado de la hoja: título y subtítulo sobre fondo beige
+  const titulo = ws.addRow([h.titulo]);
+  titulo.height = 30;
+  titulo.getCell(1).font = { bold: true, size: 16, color: { argb: COLOR.acento } };
+  ws.mergeCells(1, 1, 1, ultima);
+  const sub = ws.addRow([h.subtitulo]);
+  sub.getCell(1).font = { size: 10, color: { argb: COLOR.suave } };
+  ws.mergeCells(2, 1, 2, ultima);
+  [1, 2].forEach(r => { for (let c = 1; c <= ultima; c++) ws.getRow(r).getCell(c).fill = relleno(COLOR.fondo); });
+  ws.addRow([]);
+
+  // Encabezados de columna
+  const enc = ws.addRow(h.columnas.map(c => c.titulo));
+  enc.height = 22;
+  enc.eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = relleno(COLOR.acento);
+    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+    cell.border = bordeFino();
+  });
+
+  // Filas con bandas alternas y bordes finos
+  h.filas.forEach((f, idx) => {
+    const row = ws.addRow(f);
+    row.eachCell((cell, colNumber) => {
+      cell.font = { size: 10, color: { argb: COLOR.texto } };
+      cell.fill = relleno(idx % 2 ? COLOR.zebra : COLOR.tarjeta);
+      cell.alignment = { vertical: 'top', wrapText: true };
+      cell.border = bordeFino();
+      const formato = h.columnas[colNumber - 1]?.formato;
+      if (formato) cell.numFmt = formato;
+    });
+  });
+
+  // La cabecera de columnas queda fija al desplazarse
+  ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 4 }];
+  return ws;
+}
+
+// Web: descarga directa. Nativo: guarda el archivo y abre el menú para compartirlo.
+async function guardarLibro(hojas: Hoja[], nombreArchivo: string) {
+  const libro = new ExcelJS.Workbook();
+  hojas.forEach(h => escribirHoja(libro, h));
+  const bytes = new Uint8Array(await libro.xlsx.writeBuffer() as ArrayBuffer);
+
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([bytes], { type: MIME_XLSX }));
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    enlace.click();
+    URL.revokeObjectURL(url);
+    return;
+  }
+  const uri = `${FileSystem.cacheDirectory}${nombreArchivo}`;
+  await FileSystem.writeAsStringAsync(uri, bytesABase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
+  await Sharing.shareAsync(uri, { mimeType: MIME_XLSX, UTI: 'org.openxmlformats.spreadsheetml.sheet', dialogTitle: nombreArchivo });
+}
+
+const FORMATO_FECHA = 'dd/mm/yyyy hh:mm';
+const FORMATO_KG = '#,##0.00';
+const COLUMNAS_MOVIMIENTOS: Hoja['columnas'] = [
+  { titulo: 'Fecha del movimiento', ancho: 20, formato: FORMATO_FECHA },
+  { titulo: 'Sucursal', ancho: 22 },
+  { titulo: 'Lote', ancho: 22 },
+  { titulo: 'Movimiento', ancho: 22 },
+  { titulo: 'Realizado por', ancho: 24 },
+  { titulo: 'Detalle', ancho: 70 },
+];
+
+const filaMovimiento = (sucursal: string, referencia: string, m: Movimiento) =>
+  [new Date(m.fecha), sucursal, referencia, m.titulo, m.usuario ?? '—', m.detalle.replace(/\n/g, ' | ')];
+
+const nombreSeguro = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
+const fechaCorta = (f: string) => new Date(f).toLocaleDateString('es-CO');
+
+// Excel de un lote de entrada: una hoja con todos sus movimientos
+export async function exportarLoteExcel(e: LoteEntrada) {
+  const sucursal = e.sucursales?.nombre ?? 'Sin sucursal';
+  const movs = await fetchMovimientosLote(e);
+  const referencia = `Lote ${fechaCorta(e.fecha_recepcion)}`;
+  await guardarLibro([{
+    nombre: 'Movimientos',
+    titulo: 'Historial de movimientos',
+    subtitulo: `${sucursal} · Recepción ${fechaCorta(e.fecha_recepcion)} · ${e.cantidad_canales} canales`,
+    columnas: COLUMNAS_MOVIMIENTOS,
+    filas: movs.map(m => filaMovimiento(sucursal, referencia, m)),
+  }], `lote_${e.id.slice(0, 8)}.xlsx`);
+}
+
+// Excel de un lote preliminar: movimientos de todos sus lotes de entrada + resumen por sucursal
+export async function exportarPreliminarExcel(
+  preliminar: { id: string; fecha_compra: string; cantidad_cerdo_en_pie: number },
+  entradas: LoteEntrada[],
+) {
+  const movimientos: [string, string, Movimiento][] = [];
+  const porSucursal = new Map<string, LoteEntrada[]>();
+  for (const e of entradas) {
+    const sucursal = e.sucursales?.nombre ?? 'Sin sucursal';
+    porSucursal.set(sucursal, [...(porSucursal.get(sucursal) ?? []), e]);
+    const referencia = `Lote ${fechaCorta(e.fecha_recepcion)}`;
+    (await fetchMovimientosLote(e)).forEach(m => movimientos.push([sucursal, referencia, m]));
+  }
+  movimientos.sort((a, b) => new Date(a[2].fecha).getTime() - new Date(b[2].fecha).getTime());
+
+  const filasResumen: (string | number)[][] = [];
+  for (const [sucursal, lotes] of porSucursal) {
+    const r = await resumenLotes(lotes);
+    filasResumen.push([sucursal, lotes.length, r.canales, r.kgCanal, r.kgCortes, r.merma]);
+  }
+  const subtitulo = `Compra ${fechaCorta(preliminar.fecha_compra)} · ${preliminar.cantidad_cerdo_en_pie} cerdos en pie`;
+
+  await guardarLibro([
+    {
+      nombre: 'Movimientos',
+      titulo: 'Historial de movimientos del lote preliminar',
+      subtitulo,
+      columnas: COLUMNAS_MOVIMIENTOS,
+      filas: movimientos.map(([s, ref, m]) => filaMovimiento(s, ref, m)),
+    },
+    {
+      nombre: nombreSeguro('Resumen por sucursal'),
+      titulo: 'Resumen por sucursal',
+      subtitulo,
+      columnas: [
+        { titulo: 'Sucursal', ancho: 24 },
+        { titulo: 'Lotes', ancho: 10 },
+        { titulo: 'Canales', ancho: 10 },
+        { titulo: 'Kg canal', ancho: 14, formato: FORMATO_KG },
+        { titulo: 'Kg despiezados', ancho: 16, formato: FORMATO_KG },
+        { titulo: 'Merma (kg)', ancho: 14, formato: FORMATO_KG },
+      ],
+      filas: filasResumen,
+    },
+  ], `preliminar_${preliminar.id.slice(0, 8)}.xlsx`);
+}

@@ -1,9 +1,9 @@
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -46,8 +46,8 @@ function parsePeso(pesoStr: string): number {
 function iconoSubcategoria(cat: string): string {
   const c = cat.toLowerCase();
   if (c.includes('primario')) return 'food-steak';
-  if (c.includes('especial')) return 'food-variant';
-  if (c.includes('despojo') || c.includes('menudencia')) return 'emoticon-outline';
+  if (c.includes('especial')) return 'chef-hat';
+  if (c.includes('despojo') || c.includes('menudencia')) return 'stomach';
   if (c.includes('grasa') || c.includes('cuero')) return 'water';
   if (c.includes('hueso')) return 'bone';
   return 'food-steak';
@@ -75,6 +75,13 @@ export default function Despiece() {
 
   const { registros, agregarRegistro, actualizarRegistro, eliminarRegistro, resetRegistros } = useDespiece();
   const { completarDespiece, setDespieceCompletado, setDespieceConDatos, loteEntradaId } = useEntradas();
+  // Ajuste de un periodo ya finalizado (solo admin): reutiliza esta pantalla
+  const params = useLocalSearchParams<{ ajuste?: string; lote?: string }>();
+  const ajusteId = typeof params.ajuste === 'string' ? params.ajuste : undefined;
+  const esAjuste = !!ajusteId;
+  const loteActivo = esAjuste ? (typeof params.lote === 'string' ? params.lote : null) : loteEntradaId;
+  const [motivo, setMotivo] = useState('');
+  const cargadoAjusteRef = useRef(false);
   const [editId, setEditId] = useState<string | null>(null);
   // Kg de canal pendientes del lote (transformación kg canal -> kg cortes)
   const [kgDisponibles, setKgDisponibles] = useState(0);
@@ -91,6 +98,41 @@ export default function Despiece() {
     fetchProductos();
   }, []);
 
+  // Ajuste: carga los cortes del periodo como registros editables
+  useEffect(() => {
+    if (!esAjuste || cargadoAjusteRef.current) return;
+    cargadoAjusteRef.current = true;
+    (async () => {
+      const { data, error } = await supabase
+        .from('despiece_lote')
+        .select('peso_bruto, peso_tara, producto_id, productos(nombre, sub_categoria)')
+        .eq('proceso_id', ajusteId);
+      if (error) {
+        setAlertTitle('No se pudo cargar el periodo'); setAlertMessage(error.message); setAlertVisible(true);
+        return;
+      }
+      // Si el periodo original cerró el lote (tenía merma), el ajuste conserva ese cierre por defecto
+      const { data: proc } = await supabase.from('procesos_despiece').select('peso_padre_kg').eq('id', ajusteId).single();
+      const kgOriginalCortes = (data ?? []).reduce((s, c) => s + Number(c.peso_bruto) - Number(c.peso_tara ?? 0), 0);
+      setCerrarLote(Number(proc?.peso_padre_kg ?? 0) - kgOriginalCortes > 0.001);
+
+      resetRegistros();
+      (data ?? []).forEach((c, i) => {
+        const prod = Array.isArray(c.productos) ? c.productos[0] : c.productos;
+        const bruto = Number(c.peso_bruto);
+        const tara = Number(c.peso_tara ?? 0);
+        agregarRegistro({
+          id: `${Date.now()}-${i}`,
+          categoria: prod?.sub_categoria ?? '',
+          corte: prod?.nombre ?? '',
+          productoId: c.producto_id,
+          peso: bruto,
+          pesoReal: bruto - tara,
+        });
+      });
+    })();
+  }, []);
+
   const fetchProductos = async () => {
     setCargandoProductos(true);
     const { data, error } = await supabase
@@ -105,7 +147,10 @@ export default function Despiece() {
   };
 
 
-  const cardWidth = isWeb ? 900 : isTablet ? 700 : width * 0.95;
+  // Web: tarjeta de pasos a la izquierda y registros a la derecha. Móvil/tablet: una columna centrada.
+  // El padding horizontal del contenedor es 16 por lado, por eso se resta 32.
+  const cardWidth = isWeb ? 560 : isTablet ? Math.min(700, width - 32) : width - 32;
+  const registrosWidth = 420;
   const catItemWidth = isMobile ? '47%' : isTablet ? '30%' : '22%';
   const corteItemWidth = isMobile ? '47%' : isTablet ? '30%' : '30%';
   const pasoLineWidth = isWeb ? 60 : isTablet ? 50 : 30;
@@ -253,30 +298,34 @@ export default function Despiece() {
   }
 
   // Lee el pool de kg de canal del lote y lo ya consumido por despieces finalizados.
-  async function leerCanalesLote(): Promise<{ error: string } | { totalKg: number; usadoKg: number; totalPiezas: number; usadoPiezas: number }> {
-    if (!loteEntradaId) return { error: 'No hay un lote de entrada asociado. Registra el lote antes del despiece.' };
-    const [{ data: lote, error: errLote }, { data: usados, error: errUsados }] = await Promise.all([
-      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteEntradaId).single(),
-      supabase.from('procesos_despiece').select('cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteEntradaId).eq('estado', 'finalizado'),
+  // excluirProcesoId: en un ajuste, el periodo que se ajusta no cuenta como consumido
+  async function leerCanalesLote(excluirProcesoId?: string): Promise<{ error: string } | { totalKg: number; usadoKg: number; totalPiezas: number; usadoPiezas: number }> {
+    if (!loteActivo) return { error: 'No hay un lote de entrada asociado. Registra el lote antes del despiece.' };
+    const [{ data: lote, error: errLote }, { data: procesos, error: errUsados }] = await Promise.all([
+      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteActivo).single(),
+      supabase.from('procesos_despiece').select('id, cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteActivo).eq('estado', 'finalizado'),
     ]);
     if (errLote || !lote) return { error: 'No se pudo leer el lote de entrada.' };
     if (errUsados) return { error: errUsados.message };
+    const usados = (procesos ?? []).filter(u => u.id !== excluirProcesoId);
     const pesos = (lote.pesos_canales as { peso: number }[] | null) ?? [];
     const totalKg = pesos.reduce((s, p) => s + (p.peso || 0), 0);
     if (totalKg <= 0) return { error: 'El lote no tiene el peso de los canales. Revisa el pesaje.' };
     return {
       totalKg,
-      usadoKg: (usados ?? []).reduce((s, u) => s + Number(u.peso_padre_kg), 0),
+      usadoKg: usados.reduce((s, u) => s + Number(u.peso_padre_kg), 0),
       totalPiezas: lote.cantidad_canales,
-      usadoPiezas: (usados ?? []).reduce((s, u) => s + Number(u.cantidad_padre_usada), 0),
+      usadoPiezas: usados.reduce((s, u) => s + Number(u.cantidad_padre_usada), 0),
     };
   }
 
   // Kg de cortes capturados (cada corte pesa pesoReal si existe, si no el peso bruto)
   const kgCortes = registros.reduce((s, r) => s + (r.pesoReal ?? r.peso), 0);
+  const pctAprovechamiento = kgDisponibles > 0 ? Math.min(100, (kgCortes / kgDisponibles) * 100) : 0;
+  const mermaKg = Math.max(0, kgDisponibles - kgCortes);
 
   async function handleFinalizar() {
-    const r = await leerCanalesLote();
+    const r = await leerCanalesLote(ajusteId);
     if ('error' in r) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(r.error); setAlertVisible(true);
@@ -306,7 +355,7 @@ export default function Despiece() {
     const [{ data: perfil, error: errPerfil }, { data: canal, error: errCanal }, lectura] = await Promise.all([
       supabase.from('perfiles').select('sucursal_id').eq('id', uid).single(),
       supabase.from('productos').select('id').eq('nombre', 'CANAL').is('deleted_at', null).single(),
-      leerCanalesLote(),
+      leerCanalesLote(ajusteId),
     ]);
     if (errPerfil || !perfil?.sucursal_id) return 'Tu usuario no tiene sucursal asignada.';
     if (errCanal || !canal) return 'No existe el producto CANAL en el catálogo.';
@@ -317,11 +366,28 @@ export default function Despiece() {
     }
     if (consumoKg <= 0) return 'Captura cortes con peso antes de finalizar.';
 
+    // Ajuste: la función del servidor revierte el periodo anterior y vuelve a validar y finalizar
+    if (esAjuste) {
+      const cortesAjuste = registros.map(r => ({
+        producto_id: r.productoId,
+        peso_bruto: r.peso,
+        peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
+      }));
+      const { error: errAjuste } = await supabase.rpc('fn_ajustar_despiece', {
+        p_proceso_id: ajusteId,
+        p_cortes: cortesAjuste,
+        p_consumo_kg: consumoKg,
+        p_piezas: piezas,
+        p_motivo: motivo.trim(),
+      });
+      return errAjuste ? errAjuste.message : null;
+    }
+
     // 1) Proceso en curso (sin mover stock todavía)
     const { data: proceso, error: errProceso } = await supabase
       .from('procesos_despiece')
       .insert({
-        lote_id: loteEntradaId,
+        lote_id: loteActivo,
         producto_padre_id: canal.id,
         cantidad_padre_usada: piezas,
         peso_padre_kg: consumoKg,
@@ -336,7 +402,7 @@ export default function Despiece() {
     // 2) Cortes con su peso bruto y tara (kg), ligados a este proceso
     const cortes = registros.map(r => ({
       proceso_id: proceso.id,
-      lote_id: loteEntradaId,
+      lote_id: loteActivo,
       producto_id: r.productoId,
       peso_bruto: r.peso,
       peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
@@ -359,6 +425,10 @@ export default function Despiece() {
     const consumoKg = cerrarLote ? kgDisponibles : kgCortes;
     // Piezas enteras: en periodos intermedios se redondea y nunca se pasa de lo disponible; al cerrar se descuenta lo que quede
     const piezas = cerrarLote ? piezasDisponibles : Math.min(piezasDisponibles, Math.round(kgCortes / kgPorPieza));
+    if (esAjuste && motivo.trim() === '') {
+      setAlertTitle('Falta el motivo'); setAlertMessage('Indica el motivo del ajuste.'); setAlertVisible(true);
+      return;
+    }
     setShowFinalizarModal(false);
     const error = await guardarDespieceEnBD(consumoKg, piezas);
     if (error) {
@@ -368,17 +438,48 @@ export default function Despiece() {
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     resetRegistros();
+    if (esAjuste) {
+      setAlertTitle('Ajuste guardado'); setAlertMessage('El periodo se ajustó y el cambio quedó registrado en la bitácora.'); setAlertVisible(true);
+      router.back();
+      return;
+    }
     const quedanKg = kgDisponibles - consumoKg;
     if (!cerrarLote && quedanKg > 0.001) {
       // Queda pendiente: el lote sigue disponible para otro despiece
       setDespieceCompletado(false);
       setAlertTitle('Despiece guardado'); setAlertMessage(`Quedan ${quedanKg.toFixed(3)} kg de canal por despiezar en este lote.`); setAlertVisible(true);
-      router.replace('/entradas');
+      // back, no replace: replace apilaba /entradas otra vez y obligaba a varios clics para regresar
+      router.back();
     } else {
       completarDespiece();
       setAlertTitle('Enviado'); setAlertMessage('Despiece enviado correctamente'); setAlertVisible(true);
       router.replace('/');
     }
+  }
+
+  // Botón volver: en web va en la fila de pasos; en móvil va en la línea del título de cada paso
+  function renderVolver() {
+    const size = isWeb ? 36 : 48;
+    return (
+      <TouchableOpacity
+        accessibilityLabel="Volver al paso anterior"
+        style={[styles.volverBtn, { marginBottom: 0, width: size, height: size, borderRadius: size / 2, borderColor: colors.accent + '44', backgroundColor: colors.accent + '15' }]}
+        onPress={volverPaso}
+      >
+        <MaterialCommunityIcons name="arrow-left" size={24} color={colors.accent} />
+      </TouchableOpacity>
+    );
+  }
+
+  function renderTituloPaso(texto: string) {
+    if (isWeb) return <Text style={[styles.stepTitle, { color: colors.text }]}>{texto}</Text>;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+        {renderVolver()}
+        <Text style={[styles.stepTitle, { color: colors.text, flex: 1, marginBottom: 0 }]}>{texto}</Text>
+        <View style={{ width: 48 }} />
+      </View>
+    );
   }
 
   function renderPasoNumero(num: number, label: string) {
@@ -393,12 +494,17 @@ export default function Despiece() {
   }
 
   function renderRegistros() {
-    if (registros.length === 0) return null;
     return (
-      <View style={[styles.registrosCard, { backgroundColor: colors.card, width: cardWidth }]}>
+      <View style={[styles.registrosCard, { backgroundColor: colors.card, width: '100%', flex: isWeb ? 1 : undefined }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Registros capturados ({registros.length})
+          Registros capturados{registros.length > 0 ? ` (${registros.length})` : ''}
         </Text>
+        {registros.length === 0 && (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 }}>
+            <MaterialCommunityIcons name="clipboard-text-outline" size={48} color={colors.accent + '66'} />
+            <Text style={{ color: colors.muted, fontSize: fuentes.small, marginTop: 8 }}>Captura un registro</Text>
+          </View>
+        )}
         {registros.map(r => (
           <View key={r.id} style={[styles.registroRow, { borderColor: colors.accent + '44' }]}>
             <View style={styles.registroInfo}>
@@ -425,27 +531,39 @@ export default function Despiece() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <Header showBack onBackPress={() => { setDespieceConDatos(registros.length > 0); router.back(); }} />
+      <Header showBack onBackPress={() => { if (esAjuste) resetRegistros(); else setDespieceConDatos(registros.length > 0); router.back(); }} />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <Text style={[styles.pageTitle, { color: colors.text, fontSize: titleSize }]}>Despiece</Text>
         <Image source={require('../../assets/images/entradas/cerdo cortes.jpg')} style={styles.cardImage} contentFit="contain" />
-        <View style={[styles.mainCard, { backgroundColor: colors.card, width: cardWidth, padding: cardPadding }]}>
-          <View style={styles.pasosRow}>
-            {renderPasoNumero(1, 'Categoría')}
-            <View style={[styles.pasoLinea, { borderColor: colors.accent + '44', width: pasoLineWidth }]} />
-            {renderPasoNumero(2, 'Corte y peso')}
-            <View style={[styles.pasoLinea, { borderColor: colors.accent + '44', width: pasoLineWidth }]} />
-            {renderPasoNumero(3, 'Tara')}
-          </View>
-          {step !== 'categoria' && (
-            <TouchableOpacity accessibilityLabel="Volver al paso anterior" style={[styles.volverBtn, { borderColor: colors.accent + '44', backgroundColor: colors.accent + '15' }]} onPress={volverPaso}>
-              <MaterialCommunityIcons name="arrow-left" size={24} color={colors.accent} />
-            </TouchableOpacity>
+        <View style={{ flexDirection: isWeb ? 'row' : 'column', alignItems: isWeb ? 'stretch' : 'center', justifyContent: 'center', gap: 24, width: '100%' }}>
+        <View style={{ width: cardWidth, maxWidth: '100%' }}>
+        <View style={[styles.mainCard, { backgroundColor: colors.card, width: '100%', padding: cardPadding, minHeight: isWeb ? 560 : 460 }]}>
+          {esAjuste && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, marginBottom: 16, backgroundColor: colors.accent + '15' }}>
+              <MaterialCommunityIcons name="pencil-outline" size={18} color={colors.accent} />
+              <Text style={{ color: colors.text, fontSize: fuentes.small, flex: 1 }}>
+                Ajuste de periodo: los cambios reemplazan el registro anterior y quedan en la bitácora.
+              </Text>
+            </View>
           )}
+          {/* Fila de pasos con el botón volver a la izquierda; los pasos quedan centrados con o sin botón */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 24 }}>
+            <View style={{ width: isWeb ? 56 : 48, alignItems: 'center', justifyContent: 'center' }}>
+              {isWeb && step !== 'categoria' && renderVolver()}
+            </View>
+            <View style={[styles.pasosRow, { flex: 1, marginBottom: 0 }]}>
+              {renderPasoNumero(1, 'Categoría')}
+              <View style={[styles.pasoLinea, { borderColor: colors.accent + '44', flex: 1, minWidth: 8, maxWidth: pasoLineWidth }]} />
+              {renderPasoNumero(2, 'Corte y peso')}
+              <View style={[styles.pasoLinea, { borderColor: colors.accent + '44', flex: 1, minWidth: 8, maxWidth: pasoLineWidth }]} />
+              {renderPasoNumero(3, 'Tara')}
+            </View>
+            <View style={{ width: isWeb ? 56 : 48 }} />
+          </View>
 
           {step === 'categoria' && (
-            <View style={styles.stepContent}>
+            <View style={[styles.stepContent, { alignItems: 'center', justifyContent: isWeb ? 'center' : 'flex-start', width: '100%', flex: 1 }]}>
               <Text style={[styles.stepTitle, { color: colors.text }]}>Selecciona una categoría</Text>
               {cargandoProductos ? (
                 <SkeletonList count={3} height={56} />
@@ -454,7 +572,7 @@ export default function Despiece() {
                   No hay subcategorías disponibles.
                 </Text>
               ) : (
-                <View style={styles.categoriasGrid}>
+                <View style={[styles.categoriasGrid, { width: '100%' }]}>
                   {categorias.map(cat => (
                     <TouchableOpacity
                       key={cat}
@@ -472,7 +590,7 @@ export default function Despiece() {
 
           {step === 'corte' && (
             <View style={styles.stepContent}>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>{editId ? 'Modificar' : 'Nuevo'} registro</Text>
+              {renderTituloPaso(`${editId ? 'Modificar' : 'Nuevo'} registro`)}
               {categoria && (
                 <View style={styles.categoriaBadge}>
                   <Text style={{ color: colors.accent, fontWeight: '600', fontSize: fuentes.small }}>{categoria}</Text>
@@ -494,7 +612,7 @@ export default function Despiece() {
                       onPress={() => handleSelectCorte(c.nombre)}
                     >
                       <MaterialCommunityIcons name="food-steak" size={24} color={c.nombre === corte ? colors.onAccent : colors.accent} />
-                      <View>
+                      <View style={{ flex: 1 }}>
                         <Text style={[styles.corteCodigo, { color: c.nombre === corte ? colors.onAccent : colors.muted }]}>{c.codigo}</Text>
                         <Text style={[styles.corteName, { color: c.nombre === corte ? colors.onAccent : colors.text }]}>{c.nombre}</Text>
                       </View>
@@ -529,7 +647,7 @@ export default function Despiece() {
 
           {step === 'tara' && (
             <View style={styles.stepContent}>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>¿Aplicar tara?</Text>
+              {renderTituloPaso('¿Aplicar tara?')}
               <View style={styles.categoriaBadge}>
                 <Text style={{ color: colors.accent, fontWeight: '600', fontSize: fuentes.small }}>{categoria} · {corte} · {peso}kg</Text>
               </View>
@@ -609,8 +727,11 @@ export default function Despiece() {
           )}
         </View>
 
-        {renderRegistros()}
-
+        {!isWeb && renderRegistros()}
+        </View>
+        {isWeb && <View style={{ width: registrosWidth, alignSelf: 'stretch' }}>{renderRegistros()}</View>}
+        </View>
+        <View style={{ width: isWeb ? cardWidth + 24 + registrosWidth : cardWidth, alignSelf: 'center' }}>
         <TouchableOpacity
           style={[styles.finalizarBtn, { backgroundColor: puedeFinalizar ? colors.accent : colors.muted }]}
           onPress={puedeFinalizar ? handleFinalizar : undefined}
@@ -620,25 +741,84 @@ export default function Despiece() {
             {puedeFinalizar ? `Finalizar Despiece (${registros.length} registros)` : 'Captura al menos un corte'}
           </Text>
         </TouchableOpacity>
+        </View>
 
       </ScrollView>
 
       {showFinalizarModal && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, width: isMobile ? width * 0.9 : isTablet ? 500 : 600 }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Finalizar Despiece</Text>
-            <Text style={[styles.modalSubtitle, { color: colors.text + '99' }]}>
-              {registros.length} registros capturados.
-              {'\n'}Kg de cortes: {kgCortes.toFixed(3)} kg · Kg de canal disponibles: {kgDisponibles.toFixed(3)} kg
-              {'\n'}¿Está seguro que los datos capturados son correctos?
-            </Text>
-            <TouchableOpacity onPress={() => setCerrarLote(!cerrarLote)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent + '1F', alignItems: 'center', justifyContent: 'center' }}>
+                <MaterialCommunityIcons name="knife" size={24} color={colors.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 2 }]}>Finalizar despiece</Text>
+                <Text style={{ color: colors.muted, fontSize: fuentes.small }}>{registros.length} cortes listos para enviar</Text>
+              </View>
+            </View>
+
+            {/* Resumen en tarjetas */}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {[
+                { label: 'Kg de cortes', valor: kgCortes, color: colors.accent },
+                { label: 'Kg de canal', valor: kgDisponibles, color: colors.text },
+              ].map(c => (
+                <View key={c.label} style={{ flex: 1, borderRadius: 14, padding: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.accent + '33' }}>
+                  <Text style={{ color: colors.muted, fontSize: fuentes.caption }}>{c.label}</Text>
+                  <Text style={{ color: c.color, fontSize: fuentes.heading, fontWeight: '700' }}>{c.valor.toFixed(2)} kg</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Barra de aprovechamiento */}
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={{ color: colors.muted, fontSize: fuentes.caption }}>Aprovechamiento del canal</Text>
+                <Text style={{ color: colors.text, fontSize: fuentes.caption, fontWeight: '600' }}>{pctAprovechamiento.toFixed(1)}%</Text>
+              </View>
+              <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.accent + '22', overflow: 'hidden' }}>
+                <View style={{ width: `${pctAprovechamiento}%`, height: '100%', borderRadius: 5, backgroundColor: colors.accent }} />
+              </View>
+            </View>
+
+            {/* Cerrar lote */}
+            <TouchableOpacity
+              onPress={() => setCerrarLote(!cerrarLote)}
+              activeOpacity={0.8}
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 14,
+                borderWidth: 1, borderColor: cerrarLote ? colors.accent : colors.accent + '33',
+                backgroundColor: cerrarLote ? colors.accent + '14' : 'transparent',
+              }}
+            >
               <MaterialCommunityIcons name={cerrarLote ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={colors.accent} />
-              <Text style={{ color: colors.text, fontSize: fuentes.small, flex: 1 }}>
-                Cerrar lote (el canal que no se convirtió en cortes queda como merma)
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: fuentes.small, fontWeight: '600' }}>Cerrar lote</Text>
+                <Text style={{ color: colors.muted, fontSize: fuentes.caption }}>
+                  {cerrarLote
+                    ? `El canal restante (${mermaKg.toFixed(2)} kg) se registra como merma`
+                    : 'Queda pendiente el canal que no se convirtió en cortes'}
+                </Text>
+              </View>
             </TouchableOpacity>
-            <View style={styles.modalButtons}>
+
+            {esAjuste && (
+              <View style={{ marginTop: 14 }}>
+                <Text style={{ color: colors.text, fontSize: fuentes.small, marginBottom: 6 }}>Motivo del ajuste</Text>
+                <TextInput
+                  value={motivo}
+                  onChangeText={setMotivo}
+                  placeholder="Ej. error de captura de peso"
+                  placeholderTextColor={colors.muted}
+                  style={{ borderWidth: 1, borderColor: colors.accent, borderRadius: 12, height: 46, paddingHorizontal: 14, color: colors.text, fontSize: fuentes.body }}
+                />
+              </View>
+            )}
+            <Text style={{ color: colors.muted, fontSize: fuentes.caption, textAlign: 'center', marginTop: 14 }}>
+              ¿Los datos capturados son correctos?
+            </Text>
+            <View style={[styles.modalButtons, { marginTop: 20 }]}>
               <TouchableOpacity style={[styles.modalBtn, styles.modalBtnCancel]} onPress={() => setShowFinalizarModal(false)}>
                 <Text style={[styles.modalBtnText, { color: colors.muted }]}>Cancelar</Text>
               </TouchableOpacity>
@@ -677,8 +857,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   scrollView: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 40, paddingHorizontal: 16, paddingTop: 24 },
-  mainCard: { borderRadius: 20, padding: 24, marginBottom: 16,elevation: 4, boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' },
+  // flex-start + altura mínima: la tarjeta no se recentra ni cambia de tamaño al pasar de paso
+  scrollContent: { flexGrow: 1, justifyContent: 'flex-start', alignItems: 'center', paddingBottom: 40, paddingHorizontal: 16, paddingTop: 24 },
+  mainCard: { borderRadius: 20, padding: 24, marginBottom: 16, minHeight: 460, elevation: 4, boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' },
   pasosRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   paso: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, borderWidth: 2 },
   pasoNum: { fontSize: fuentes.small, fontWeight: 'bold', marginRight: 6 },
@@ -751,7 +932,7 @@ const styles = StyleSheet.create({
   modalContent: { borderRadius: 20, padding: 24, maxHeight: '80%' },
   modalTitle: { fontSize: fuentes.title, fontWeight: 'bold', marginBottom: 8 },
   modalSubtitle: { fontSize: fuentes.small, marginBottom: 16 },
-  modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
+  modalButtons: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
   modalBtn: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
   modalBtnCancel: { borderWidth: 1, borderColor: '#ddd' },
   modalBtnConfirm: {},

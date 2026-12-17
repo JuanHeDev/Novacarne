@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import Header from '../components/Header';
+import { useEsTelefono } from '../lib/dispositivo';
 import { getPerfil } from '../lib/perfil';
 import { fuentes } from '../lib/tipografia';
 import { useTipografia } from '../hooks/useTipografia';
@@ -20,6 +21,7 @@ function getGreeting() {
 export default function Index() {
   const router = useRouter();
   const { width, isTablet, isWeb } = useBreakpoint();
+  const esTelefono = useEsTelefono();
   const { isDark, colors } = useTheme();
   const [userName, setUserName] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -69,10 +71,12 @@ export default function Index() {
                   <Text style={[styles.buttonLabel, { color: colors.text }]}>Entradas</Text>
                 </TouchableOpacity>
               )}
+              {esTelefono === false && (
               <TouchableOpacity style={styles.button} onPress={() => router.push('/caja/abrir-turno')}>
                 <MaterialCommunityIcons name="cash-register" size={buttonIconSize} color={colors.text} />
                 <Text style={[styles.buttonLabel, { color: colors.text }]}>Caja</Text>
               </TouchableOpacity>
+              )}
             </View>
           </View>
 

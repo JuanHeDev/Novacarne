@@ -17,6 +17,7 @@ import { LoteEntrada, PesoEditable, Preliminar, formatNum } from '../../componen
 import { styles } from '../../components/lotes/styles';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getPerfil } from '../../lib/perfil';
+import { exportarPreliminarExcel } from '../../lib/reportes';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
@@ -28,12 +29,14 @@ export default function ConsultaLotes() {
   const [preliminares, setPreliminares] = useState<Preliminar[]>([]);
   const [cargando, setCargando] = useState(true);
   const [seleccionado, setSeleccionado] = useState<Preliminar | null>(null);
+  const [generandoReporte, setGenerandoReporte] = useState(false);
 
   // Filtros en AAAA-MM-DD (vacío = sin filtro)
   const [filtroDia, setFiltroDia] = useState('');
   const [filtroDesde, setFiltroDesde] = useState('');
   const [filtroHasta, setFiltroHasta] = useState('');
   const [esCajero, setEsCajero] = useState(false);
+  const [esAdmin, setEsAdmin] = useState(false);
   const [entradasSucursal, setEntradasSucursal] = useState<LoteEntrada[]>([]);
   const hayFiltro = !!(filtroDia || filtroDesde || filtroHasta);
   const pagBtn = { width: 40, height: 40, borderWidth: 1, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const };
@@ -91,6 +94,19 @@ export default function ConsultaLotes() {
     if (!error && data) setPreliminares(data);
     else if (error) console.error('Error fetching preliminar_lote:', JSON.stringify(error, null, 2));
     setCargando(false);
+  };
+
+  // Excel del lote preliminar: movimientos de todos sus lotes de entrada y resumen por sucursal (lotes visibles en pantalla)
+  const descargarReportePreliminar = async () => {
+    if (!seleccionado) return;
+    setGenerandoReporte(true);
+    try {
+      await exportarPreliminarExcel(seleccionado, entradas);
+    } catch (err) {
+      setAlertTitle('No se pudo generar el Excel'); setAlertMessage(String(err)); setAlertVisible(true);
+    } finally {
+      setGenerandoReporte(false);
+    }
   };
 
   const fetchEntradas = async (preliminarId: string) => {
@@ -192,13 +208,10 @@ export default function ConsultaLotes() {
       .map(p => ({ num_canal: p.num_canal, peso: parseFloat(p.peso) }))
       .filter(p => !isNaN(p.peso) && p.peso > 0);
 
-    const { error } = await supabase
-      .from('lotes_entrada')
-      .update({
-        pesos_canales: pesos,
-        cantidad_canales: pesos.length,
-      })
-      .eq('id', editEntrada.id);
+    const { error } = await supabase.rpc('fn_editar_canales_lote', {
+      p_lote_id: editEntrada.id,
+      p_pesos: pesos,
+    });
 
     setGuardandoCambios(false);
     setShowConfirmModal(false);
@@ -223,6 +236,7 @@ export default function ConsultaLotes() {
   useEffect(() => {
     (async () => {
       const perfil = await getPerfil();
+      setEsAdmin(perfil?.rol === 'administrador');
       if (perfil?.rol === 'cajero') {
         // Cajero: solo los lotes de entrada de su sucursal
         setEsCajero(true);
@@ -297,7 +311,7 @@ export default function ConsultaLotes() {
                   ? entradasFiltradas
                       .slice((paginaActual - 1) * POR_PAGINA, paginaActual * POR_PAGINA)
                       .map(e => (
-                        <EntradaCard key={e.id} entrada={e} onEditarCanales={() => openEditarCanales(e)} />
+                        <EntradaCard key={e.id} entrada={e} isAdmin={esAdmin} onEditarCanales={() => openEditarCanales(e)} />
                       ))
                   : preliminaresFiltrados
                       .slice((paginaActual - 1) * POR_PAGINA, paginaActual * POR_PAGINA)
@@ -360,6 +374,14 @@ export default function ConsultaLotes() {
               />
             </View>
 
+            <TouchableOpacity onPress={descargarReportePreliminar} disabled={generandoReporte} activeOpacity={0.7}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.accent + '15', opacity: generandoReporte ? 0.6 : 1 }}>
+              <MaterialCommunityIcons name="file-excel-outline" size={18} color={colors.accent} />
+              <Text style={{ color: colors.accent, fontSize: fuentes.small, fontWeight: '600' }}>
+                {generandoReporte ? 'Generando reporte…' : 'Excel por sucursal'}
+              </Text>
+            </TouchableOpacity>
+
             {cargandoEntradas ? (
               <SkeletonList count={2} height={110} />
             ) : entradas.length === 0 ? (
@@ -371,7 +393,7 @@ export default function ConsultaLotes() {
               </View>
             ) : (
               entradas.map(e => (
-                <EntradaCard key={e.id} entrada={e} onEditarCanales={() => openEditarCanales(e)} />
+                <EntradaCard key={e.id} entrada={e} isAdmin={esAdmin} onEditarCanales={() => openEditarCanales(e)} />
               ))
             )}
           </View>

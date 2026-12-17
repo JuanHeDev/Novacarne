@@ -5,6 +5,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { getPerfil } from '../../lib/perfil';
 
 const ROL_CAJERO = 'cajero';
+const ROL_ADMIN = 'administrador';
 
 /**
  * Entradas (registro de canales y despiece) es exclusivo de cajeros.
@@ -19,7 +20,8 @@ export default function EntradasLayout() {
     let activo = true;
     getPerfil()
       .then(perfil => {
-        if (activo) setEstado(perfil?.rol === ROL_CAJERO ? 'permitido' : 'denegado');
+        // El administrador entra solo para ajustar periodos de despiece (la pantalla de entradas lo redirige)
+        if (activo) setEstado(perfil?.rol === ROL_CAJERO || perfil?.rol === ROL_ADMIN ? 'permitido' : 'denegado');
       })
       .catch(() => {
         if (activo) setEstado('denegado');
