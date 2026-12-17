@@ -23,6 +23,7 @@ export default function Index() {
   const { isDark, colors } = useTheme();
   const [userName, setUserName] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isCajero, setIsCajero] = useState(false);
   const greeting = getGreeting();
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function Index() {
       if (!activo || !perfil) return;
       setUserName(perfil.nombre_completo);
       setIsAdmin(perfil.rol === 'administrador');
+      setIsCajero(perfil.rol === 'cajero');
     });
     return () => { activo = false; };
   }, []);
@@ -61,10 +63,12 @@ export default function Index() {
           <View style={[styles.section, { borderColor: colors.accent, backgroundColor: colors.accent + '0D' }]}>
             <Text style={[styles.sectionTitle, { color: colors.accent }]}>Operativo</Text>
             <View style={styles.buttonsRow}>
-              <TouchableOpacity style={styles.button} onPress={() => router.push('/entradas')}>
-                <MaterialCommunityIcons name="arrow-up-box" size={buttonIconSize} color={colors.text} />
-                <Text style={[styles.buttonLabel, { color: colors.text }]}>Entradas</Text>
-              </TouchableOpacity>
+              {isCajero && (
+                <TouchableOpacity style={styles.button} onPress={() => router.push('/entradas')}>
+                  <MaterialCommunityIcons name="arrow-up-box" size={buttonIconSize} color={colors.text} />
+                  <Text style={[styles.buttonLabel, { color: colors.text }]}>Entradas</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.button} onPress={() => router.push('/caja/abrir-turno')}>
                 <MaterialCommunityIcons name="cash-register" size={buttonIconSize} color={colors.text} />
                 <Text style={[styles.buttonLabel, { color: colors.text }]}>Caja</Text>

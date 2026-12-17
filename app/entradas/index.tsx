@@ -5,13 +5,15 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Header from '../../components/Header';
 import { useCanal } from '../../contexts/CanalContext';
 import { useDespiece } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getPerfil } from '../../lib/perfil';
+import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
 export default function Entradas() {
@@ -21,10 +23,47 @@ export default function Entradas() {
   const { resetRegistros: resetDespieceRegistros } = useDespiece();
   const { resetRegistros: resetCanalRegistros } = useCanal();
   const {
-    nuevoLoteActivo, canalCompletado, despieceHabilitado, despieceCompletado, despieceConDatos,
-    setNuevoLoteActivo, setCantidadCanales, setPersonasCarga,
+    nuevoLoteActivo, canalCompletado, despieceHabilitado, despieceCompletado, despieceConDatos, loteEntradaId,
+    setNuevoLoteActivo, setCantidadCanales, setPersonasCarga, setLoteEntradaId, completarCanal,
     finalizarLote,
   } = useEntradas();
+
+  // Si la sucursal ya tiene un lote de canales sin despiece terminado (lo capturó otro perfil),
+  // se habilita el despiece directamente.
+  useEffect(() => {
+    if (loteEntradaId) return;
+    let activo = true;
+    (async () => {
+      const perfil = await getPerfil();
+      if (!perfil?.sucursal_id) return;
+      // shortcut: solo revisa los últimos 50 lotes de la sucursal; sube el límite si hay pendientes más antiguos
+      const { data: lotes } = await supabase
+        .from('lotes_entrada')
+        .select('id, pesos_canales')
+        .eq('sucursal_id', perfil.sucursal_id)
+        .order('fecha_recepcion', { ascending: false })
+        .limit(50);
+      if (!lotes?.length) return;
+      // Pendiente = aún quedan kg de canal por despiezar
+      const { data: procesos } = await supabase
+        .from('procesos_despiece')
+        .select('lote_id, peso_padre_kg')
+        .in('lote_id', lotes.map(l => l.id))
+        .eq('estado', 'finalizado');
+      const usadosKg = new Map<string, number>();
+      (procesos ?? []).forEach(p => usadosKg.set(p.lote_id, (usadosKg.get(p.lote_id) ?? 0) + Number(p.peso_padre_kg)));
+      const pendiente = lotes.find(l => {
+        const totalKg = ((l.pesos_canales as { peso: number }[] | null) ?? []).reduce((s, p) => s + (p.peso || 0), 0);
+        return totalKg > 0 && (usadosKg.get(l.id) ?? 0) < totalKg - 0.001;
+      });
+      if (activo && pendiente) {
+        setLoteEntradaId(pendiente.id);
+        setNuevoLoteActivo(true);
+        completarCanal();
+      }
+    })();
+    return () => { activo = false; };
+  }, []);
 
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [cantidadInput, setCantidadInput] = useState('');

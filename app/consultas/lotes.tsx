@@ -33,15 +33,27 @@ export default function ConsultaLotes() {
   const [filtroDia, setFiltroDia] = useState('');
   const [filtroDesde, setFiltroDesde] = useState('');
   const [filtroHasta, setFiltroHasta] = useState('');
+  const [esCajero, setEsCajero] = useState(false);
+  const [entradasSucursal, setEntradasSucursal] = useState<LoteEntrada[]>([]);
   const hayFiltro = !!(filtroDia || filtroDesde || filtroHasta);
-  const preliminaresFiltrados = preliminares.filter(p => {
-    const d = new Date(p.fecha_compra);
+  const pagBtn = { width: 40, height: 40, borderWidth: 1, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const enFiltro = (iso: string) => {
+    const d = new Date(iso);
     const f = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     if (filtroDia) return f === filtroDia;
     if (filtroDesde && f < filtroDesde) return false;
     if (filtroHasta && f > filtroHasta) return false;
     return true;
-  });
+  };
+  const preliminaresFiltrados = preliminares.filter(p => enFiltro(p.fecha_compra));
+  // Cajero: lista plana de lotes de entrada de su sucursal (sin nivel preliminar)
+  const entradasFiltradas = entradasSucursal.filter(e => enFiltro(e.fecha_recepcion));
+  // Paginado: 10 lotes por página
+  const POR_PAGINA = 10;
+  const [pagina, setPagina] = useState(1);
+  const totalPaginas = Math.max(1, Math.ceil((esCajero ? entradasFiltradas.length : preliminaresFiltrados.length) / POR_PAGINA));
+  const paginaActual = Math.min(pagina, totalPaginas);
+  useEffect(() => { setPagina(1); }, [filtroDia, filtroDesde, filtroHasta]);
 
   const [entradas, setEntradas] = useState<LoteEntrada[]>([]);
   const [cargandoEntradas, setCargandoEntradas] = useState(false);
@@ -211,6 +223,19 @@ export default function ConsultaLotes() {
   useEffect(() => {
     (async () => {
       const perfil = await getPerfil();
+      if (perfil?.rol === 'cajero') {
+        // Cajero: solo los lotes de entrada de su sucursal
+        setEsCajero(true);
+        const { data, error } = await supabase
+          .from('lotes_entrada')
+          .select('*, sucursales(nombre)')
+          .eq('sucursal_id', perfil.sucursal_id)
+          .order('fecha_recepcion', { ascending: false });
+        if (error) console.error('Error fetching lotes_entrada:', JSON.stringify(error, null, 2));
+        setEntradasSucursal(data ?? []);
+        setCargando(false);
+        return;
+      }
       const admin = perfil?.rol === 'administrador';
       const mapa = await fetchCanalesPorPreliminar();
       // Sucursal: solo los preliminares con lotes capturados por ella
@@ -227,7 +252,7 @@ export default function ConsultaLotes() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {seleccionado === null ? (
           <View style={{ width: cardWidth }}>
-            <Text style={[styles.pageTitle, { color: colors.text }]}>Lotes preliminares</Text>
+            <Text style={[styles.pageTitle, { color: colors.text }]}>{esCajero ? 'Lotes de entrada' : 'Lotes preliminares'}</Text>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
               <View style={{ flex: 1, minWidth: 150 }}>
@@ -257,22 +282,56 @@ export default function ConsultaLotes() {
 
             {cargando ? (
               <SkeletonList count={3} height={96} />
-            ) : preliminaresFiltrados.length === 0 ? (
+            ) : (esCajero ? entradasFiltradas.length : preliminaresFiltrados.length) === 0 ? (
               <View style={styles.emptyState}>
                 <MaterialCommunityIcons name="pig" size={48} color={colors.text + '44'} />
                 <Text style={{ color: colors.muted, textAlign: 'center', fontSize: fuentes.small, marginTop: 8 }}>
-                  {preliminares.length === 0 ? 'No hay lotes preliminares registrados.' : 'Ningún lote coincide con el filtro.'}
+                  {(esCajero ? entradasSucursal : preliminares).length === 0
+                    ? (esCajero ? 'Tu sucursal no tiene lotes de entrada registrados.' : 'No hay lotes preliminares registrados.')
+                    : 'Ningún lote coincide con el filtro.'}
                 </Text>
               </View>
             ) : (
-              preliminaresFiltrados.map(p => (
-                <PreliminarCard
-                  key={p.id}
-                  preliminar={p}
-                  capturados={canalesPorPreliminar[p.id] || 0}
-                  onPress={() => handleSeleccionar(p)}
-                />
-              ))
+              <>
+                {esCajero
+                  ? entradasFiltradas
+                      .slice((paginaActual - 1) * POR_PAGINA, paginaActual * POR_PAGINA)
+                      .map(e => (
+                        <EntradaCard key={e.id} entrada={e} onEditarCanales={() => openEditarCanales(e)} />
+                      ))
+                  : preliminaresFiltrados
+                      .slice((paginaActual - 1) * POR_PAGINA, paginaActual * POR_PAGINA)
+                      .map(p => (
+                        <PreliminarCard
+                          key={p.id}
+                          preliminar={p}
+                          capturados={canalesPorPreliminar[p.id] || 0}
+                          onPress={() => handleSeleccionar(p)}
+                        />
+                      ))}
+
+                {totalPaginas > 1 && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                    <TouchableOpacity
+                      disabled={paginaActual <= 1}
+                      onPress={() => setPagina(paginaActual - 1)}
+                      style={[pagBtn, { borderColor: colors.accent + '44', backgroundColor: colors.card, opacity: paginaActual <= 1 ? 0.5 : 1 }]}
+                    >
+                      <MaterialCommunityIcons name="chevron-left" size={22} color={colors.accent} />
+                    </TouchableOpacity>
+                    <Text style={{ color: colors.text, fontSize: fuentes.small }}>
+                      Página {paginaActual} de {totalPaginas}
+                    </Text>
+                    <TouchableOpacity
+                      disabled={paginaActual >= totalPaginas}
+                      onPress={() => setPagina(paginaActual + 1)}
+                      style={[pagBtn, { borderColor: colors.accent + '44', backgroundColor: colors.card, opacity: paginaActual >= totalPaginas ? 0.5 : 1 }]}
+                    >
+                      <MaterialCommunityIcons name="chevron-right" size={22} color={colors.accent} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
             )}
           </View>
         ) : (
