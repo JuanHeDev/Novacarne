@@ -143,6 +143,9 @@ interface Hoja {
   subtitulo: string;
   columnas: { titulo: string; ancho: number; formato?: string }[];
   filas: (string | number | Date)[][];
+  // Opcionales: logo en base64 (PNG) y pares etiqueta/valor de resumen
+  logo?: string;
+  resumen?: [string, number][];
 }
 
 const relleno = (argb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } });
@@ -156,16 +159,40 @@ function escribirHoja(libro: ExcelJS.Workbook, h: Hoja) {
   h.columnas.forEach((c, i) => { ws.getColumn(i + 1).width = c.ancho; });
   const ultima = h.columnas.length;
 
-  // Encabezado de la hoja: título y subtítulo sobre fondo beige
-  const titulo = ws.addRow([h.titulo]);
-  titulo.height = 30;
-  titulo.getCell(1).font = { bold: true, size: 16, color: { argb: COLOR.acento } };
-  ws.mergeCells(1, 1, 1, ultima);
+  if (h.logo) {
+    // Banner de color de acento de tres filas, con el logo a la izquierda y el título a la derecha
+    for (let f = 1; f <= 3; f++) {
+      ws.getRow(f).height = 30;
+      for (let c = 1; c <= ultima; c++) ws.getRow(f).getCell(c).fill = relleno(COLOR.acento);
+    }
+    const idLogo = libro.addImage({ base64: h.logo, extension: 'png' });
+    ws.addImage(idLogo, { tl: { col: 0, row: 0 }, ext: { width: 90, height: 90 }, editAs: 'oneCell' });
+    ws.mergeCells(1, 2, 3, ultima);
+    const titulo = ws.getCell(1, 2);
+    titulo.value = h.titulo;
+    titulo.font = { bold: true, size: 16, color: { argb: 'FFFFFFFF' } };
+    titulo.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  } else {
+    // Sin logo: título sobre fondo beige
+    const titulo = ws.addRow([h.titulo]);
+    titulo.height = 30;
+    titulo.getCell(1).font = { bold: true, size: 16, color: { argb: COLOR.acento } };
+    ws.mergeCells(1, 1, 1, ultima);
+  }
   const sub = ws.addRow([h.subtitulo]);
   sub.getCell(1).font = { size: 10, color: { argb: COLOR.suave } };
-  ws.mergeCells(2, 1, 2, ultima);
-  [1, 2].forEach(r => { for (let c = 1; c <= ultima; c++) ws.getRow(r).getCell(c).fill = relleno(COLOR.fondo); });
+  ws.mergeCells(sub.number, 1, sub.number, ultima);
+  if (!h.logo) [1, 2].forEach(r => { for (let c = 1; c <= ultima; c++) ws.getRow(r).getCell(c).fill = relleno(COLOR.fondo); });
+
+  // Resumen: pares etiqueta/valor debajo del subtítulo
+  h.resumen?.forEach(([etiqueta, valor]) => {
+    const r = ws.addRow([etiqueta, valor]);
+    r.getCell(1).font = { bold: true, color: { argb: COLOR.acento } };
+    r.getCell(2).font = { bold: true, color: { argb: COLOR.texto } };
+    r.getCell(2).alignment = { horizontal: 'left' };
+  });
   ws.addRow([]);
+  const filaEncabezado = ws.rowCount + 1;
 
   // Encabezados de columna
   const enc = ws.addRow(h.columnas.map(c => c.titulo));
@@ -191,7 +218,7 @@ function escribirHoja(libro: ExcelJS.Workbook, h: Hoja) {
   });
 
   // La cabecera de columnas queda fija al desplazarse
-  ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 4 }];
+  ws.views = [{ showGridLines: false, state: 'frozen', ySplit: filaEncabezado }];
   return ws;
 }
 
@@ -341,12 +368,15 @@ const COLUMNAS_PERIODO: Hoja['columnas'] = [
 export async function exportarPeriodoExcel(desde: string, hasta: string) {
   const filas = await fetchMovimientosPeriodo(desde, hasta);
   if (filas.length === 0) throw new Error('No hay movimientos de lotes de entrada en el periodo seleccionado.');
+  const logo = (await logoDataUri()).split(',')[1];
   await guardarLibro([{
     nombre: 'Movimientos',
     titulo: 'Reporte de lotes de entrada',
     subtitulo: textoPeriodo(desde, hasta),
     columnas: COLUMNAS_PERIODO,
     filas: filas.map(f => [new Date(f.fecha), f.sucursal, f.movimiento, f.usuario, f.detalle.replace(/\n/g, ' | ')]),
+    logo,
+    resumen: [['Movimientos', filas.length], ['Sucursales', new Set(filas.map(f => f.sucursal)).size]],
   }], `lotes_${desde}_${hasta}.xlsx`);
 }
 
