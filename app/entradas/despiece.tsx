@@ -98,6 +98,19 @@ export default function Despiece() {
     fetchProductos();
   }, []);
 
+  // Captura cerrada = lote sin despiece posible (ni nuevo ni ajuste): se regresa a Entradas
+  const [loteCerrado, setLoteCerrado] = useState(false);
+  useEffect(() => {
+    if (!loteActivo) return;
+    let activo = true;
+    supabase.from('lotes_entrada').select('captura_cerrada').eq('id', loteActivo).single().then(({ data }) => {
+      if (!activo || !data?.captura_cerrada) return;
+      setLoteCerrado(true);
+      setAlertTitle('Captura cerrada'); setAlertMessage('La captura de este lote ya está cerrada; no se puede despiezar.'); setAlertVisible(true);
+    });
+    return () => { activo = false; };
+  }, [loteActivo]);
+
   // Ajuste: carga los cortes del periodo como registros editables
   useEffect(() => {
     if (!esAjuste || cargadoAjusteRef.current) return;
@@ -528,6 +541,17 @@ export default function Despiece() {
     );
   }
 
+  // Captura cerrada: no se muestra formulario ni finalizar; solo regresar (el aviso ya se mostró)
+  if (loteCerrado) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <Header showBack />
+        <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => { setAlertVisible(false); router.back(); }} />
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
@@ -830,7 +854,7 @@ export default function Despiece() {
         </View>
       )}
 
-      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
+      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => { setAlertVisible(false); if (loteCerrado) router.back(); }} />
     </View>
   );
 }

@@ -17,7 +17,7 @@ import { LoteEntrada, PesoEditable, Preliminar, formatNum } from '../../componen
 import { styles } from '../../components/lotes/styles';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getPerfil } from '../../lib/perfil';
-import { exportarPreliminarExcel } from '../../lib/reportes';
+import { exportarPeriodoExcel, exportarPeriodoPDF, exportarPreliminarExcel } from '../../lib/reportes';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
@@ -35,6 +35,10 @@ export default function ConsultaLotes() {
   const [filtroDia, setFiltroDia] = useState('');
   const [filtroDesde, setFiltroDesde] = useState('');
   const [filtroHasta, setFiltroHasta] = useState('');
+  // Reporte por periodo (Excel/PDF): independiente de los filtros de la lista
+  const [repDesde, setRepDesde] = useState('');
+  const [repHasta, setRepHasta] = useState('');
+  const [generandoPeriodo, setGenerandoPeriodo] = useState<'excel' | 'pdf' | null>(null);
   const [esCajero, setEsCajero] = useState(false);
   const [esAdmin, setEsAdmin] = useState(false);
   const [entradasSucursal, setEntradasSucursal] = useState<LoteEntrada[]>([]);
@@ -94,6 +98,19 @@ export default function ConsultaLotes() {
     if (!error && data) setPreliminares(data);
     else if (error) console.error('Error fetching preliminar_lote:', JSON.stringify(error, null, 2));
     setCargando(false);
+  };
+
+  // Reporte de lotes de entrada por periodo (Excel o PDF)
+  const descargarReportePeriodo = async (formato: 'excel' | 'pdf') => {
+    setGenerandoPeriodo(formato);
+    try {
+      if (formato === 'excel') await exportarPeriodoExcel(repDesde, repHasta);
+      else await exportarPeriodoPDF(repDesde, repHasta);
+    } catch (err) {
+      setAlertTitle('No se pudo generar el reporte'); setAlertMessage(err instanceof Error ? err.message : String(err)); setAlertVisible(true);
+    } finally {
+      setGenerandoPeriodo(null);
+    }
   };
 
   // Excel del lote preliminar: movimientos de todos sus lotes de entrada y resumen por sucursal (lotes visibles en pantalla)
@@ -292,6 +309,32 @@ export default function ConsultaLotes() {
               >
                 <Text style={{ color: colors.accent, fontSize: fuentes.small, fontWeight: '600' }}>Limpiar</Text>
               </TouchableOpacity>
+            </View>
+
+            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 10, marginBottom: 12, backgroundColor: colors.card }}>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>Reporte por periodo</Text>
+              <CampoFecha
+                modo="rango"
+                desde={repDesde}
+                hasta={repHasta}
+                onChange={(d, h) => { setRepDesde(d); setRepHasta(h); }}
+              />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {(['excel', 'pdf'] as const).map(f => (
+                  <TouchableOpacity
+                    key={f}
+                    onPress={() => descargarReportePeriodo(f)}
+                    disabled={!repDesde || !repHasta || generandoPeriodo !== null}
+                    activeOpacity={0.7}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.accent + '15', opacity: !repDesde || !repHasta ? 0.5 : 1 }}
+                  >
+                    <MaterialCommunityIcons name={f === 'excel' ? 'file-excel-outline' : 'file-pdf-box'} size={18} color={colors.accent} />
+                    <Text style={{ color: colors.accent, fontSize: fuentes.small, fontWeight: '600' }}>
+                      {generandoPeriodo === f ? 'Generando…' : f === 'excel' ? 'Descargar Excel' : 'Descargar PDF'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
 
             {cargando ? (

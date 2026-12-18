@@ -31,17 +31,26 @@ export default function Entradas() {
   // Si la sucursal ya tiene un lote de canales sin despiece terminado (lo capturó otro perfil),
   // se habilita el despiece directamente.
   useEffect(() => {
-    if (loteEntradaId) return;
     let activo = true;
     (async () => {
       const perfil = await getPerfil();
       // El administrador no opera entradas; solo entra a la pantalla de despiece para ajustes
       if (perfil?.rol === 'administrador') { router.replace('/'); return; }
       if (!perfil?.sucursal_id) return;
+      // Lote guardado en la sesión con captura ya cerrada: se libera para poder iniciar un lote nuevo
+      if (loteEntradaId) {
+        const { data: guardado } = await supabase.from('lotes_entrada').select('captura_cerrada').eq('id', loteEntradaId).single();
+        if (activo && guardado?.captura_cerrada) {
+          finalizarLote();
+          resetDespieceRegistros();
+          resetCanalRegistros();
+        }
+        return;
+      }
       // shortcut: solo revisa los últimos 50 lotes de la sucursal; sube el límite si hay pendientes más antiguos
       const { data: lotes } = await supabase
         .from('lotes_entrada')
-        .select('id, pesos_canales')
+        .select('id, pesos_canales, captura_cerrada')
         .eq('sucursal_id', perfil.sucursal_id)
         .order('fecha_recepcion', { ascending: false })
         .limit(50);
@@ -55,6 +64,7 @@ export default function Entradas() {
       const usadosKg = new Map<string, number>();
       (procesos ?? []).forEach(p => usadosKg.set(p.lote_id, (usadosKg.get(p.lote_id) ?? 0) + Number(p.peso_padre_kg)));
       const pendiente = lotes.find(l => {
+        if (l.captura_cerrada) return false;
         const totalKg = ((l.pesos_canales as { peso: number }[] | null) ?? []).reduce((s, p) => s + (p.peso || 0), 0);
         return totalKg > 0 && (usadosKg.get(l.id) ?? 0) < totalKg - 0.001;
       });
@@ -116,11 +126,14 @@ export default function Entradas() {
     router.push('/entradas/peso-canal');
   };
 
+  const [confirmarFinalizar, setConfirmarFinalizar] = useState(false);
+
   const handleFinalizarLote = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     finalizarLote();
     resetDespieceRegistros();
     resetCanalRegistros();
+    setConfirmarFinalizar(false);
   };
 
   return (
@@ -187,7 +200,7 @@ export default function Entradas() {
           {canalCompletado && despieceCompletado && (
             <TouchableOpacity 
               style={[styles.finalizarButton, { backgroundColor: colors.accent }]}
-              onPress={handleFinalizarLote}
+              onPress={() => setConfirmarFinalizar(true)}
             >
               <MaterialCommunityIcons name="check" size={20} color={isDark ? colors.background : colors.card} />
               <Text style={[styles.finalizarButtonText, { color: isDark ? colors.background : colors.card }]}>Finalizar lote</Text>
@@ -256,6 +269,15 @@ export default function Entradas() {
         <View style={modalStyles.buttons}>
           <PrimaryButton variant="outline" label="Cancelar" onPress={() => setShowConfigModal(false)} style={{ flex: 1 }} />
           <PrimaryButton label="Continuar" onPress={handleConfirmarConfig} disabled={!cantidadInput.trim()} style={{ flex: 1 }} />
+        </View>
+      </AppModal>
+
+      <AppModal visible={confirmarFinalizar} onRequestClose={() => setConfirmarFinalizar(false)} width={isMobile ? width * 0.92 : 400}>
+        <Text style={{ color: colors.text, fontSize: fuentes.heading, fontWeight: '700', textAlign: 'center' }}>¿Finalizar lote?</Text>
+        <Text style={{ color: colors.muted, textAlign: 'center' }}>Se cerrará el lote actual y podrás iniciar uno nuevo.</Text>
+        <View style={modalStyles.buttons}>
+          <PrimaryButton variant="outline" label="No" onPress={() => setConfirmarFinalizar(false)} style={{ flex: 1 }} />
+          <PrimaryButton label="Sí, finalizar" onPress={handleFinalizarLote} style={{ flex: 1 }} />
         </View>
       </AppModal>
     </View>

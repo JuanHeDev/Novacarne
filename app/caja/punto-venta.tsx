@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AlertModal from '../../components/AlertModal';
@@ -31,8 +32,14 @@ export default function PuntoVenta() {
   const { isDark, colors } = useTheme();
   const { isWeb, isTablet } = useBreakpoint();
   const panelLateral = isWeb || isTablet;
+  const router = useRouter();
 
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [cerrandoTurno, setCerrandoTurno] = useState(false);
+  const [confirmarCierre, setConfirmarCierre] = useState(false);
+  const [efectivoContado, setEfectivoContado] = useState('');
+  const [observacionesCierre, setObservacionesCierre] = useState('');
+  const [corteCerrado, setCorteCerrado] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState<string | null>(null);
   const [lineas, setLineas] = useState<Linea[]>([]);
@@ -100,6 +107,38 @@ export default function PuntoVenta() {
     setAlerta({ titulo: 'Venta registrada', mensaje: `Cobro de ${money(total)} con ${metodo}.`, tipo: 'success' });
   };
 
+  const cerrarTurno = async () => {
+    const contado = parseFloat(efectivoContado.replace(',', '.'));
+    if (isNaN(contado) || contado < 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlerta({ titulo: 'Error', mensaje: 'Ingresa el efectivo contado en caja.', tipo: 'error' });
+      return;
+    }
+    setCerrandoTurno(true);
+    const { data, error } = await supabase.rpc('fn_cerrar_turno', {
+      p_saldo_real: contado,
+      p_observaciones: observacionesCierre,
+    });
+    setCerrandoTurno(false);
+    setConfirmarCierre(false);
+    if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlerta({ titulo: 'No se pudo cerrar el turno', mensaje: /no está autorizado/i.test(error.message) ? 'Este dispositivo no está autorizado para caja. Pide al administrador que lo registre en Consultas > Dispositivos.' : error.message, tipo: 'error' });
+      return;
+    }
+    const c = data as { saldo_esperado: number; saldo_real: number; diferencia: number };
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setLineas([]);
+    setEfectivoContado('');
+    setObservacionesCierre('');
+    setCorteCerrado(true);
+    setAlerta({
+      titulo: 'Turno cerrado',
+      mensaje: `Efectivo esperado ${money(c.saldo_esperado)} · contado ${money(c.saldo_real)} · diferencia ${money(c.diferencia)}.`,
+      tipo: 'success',
+    });
+  };
+
   const Orden = (
     <View style={[styles.orden, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.ordenTitulo, { color: colors.text }]}>Orden actual</Text>
@@ -134,6 +173,7 @@ export default function PuntoVenta() {
         <Text style={{ color: colors.accent, fontSize: fuentes.title, fontWeight: '800' }}>{money(total)}</Text>
       </View>
       <PrimaryButton label={`Cobrar${unidades ? ` (${unidades})` : ''}`} disabled={unidades === 0} onPress={() => setCobrando(true)} />
+      <PrimaryButton variant="outline" label="Cerrar turno" onPress={() => setConfirmarCierre(true)} />
     </View>
   );
 
@@ -247,12 +287,37 @@ export default function PuntoVenta() {
         <PrimaryButton label={guardando ? 'Cobrando…' : 'Confirmar cobro'} disabled={guardando} onPress={cobrar} />
       </AppModal>
 
+      <AppModal visible={confirmarCierre} onRequestClose={() => setConfirmarCierre(false)} width={360}>
+        <Text style={{ color: colors.text, fontSize: fuentes.heading, fontWeight: '700' }}>Corte de caja</Text>
+        <Text style={{ color: colors.muted, textAlign: 'center' }}>Cuenta el efectivo en caja y captúralo. Después de cerrar no podrás cobrar hasta abrir un nuevo turno.</Text>
+        <TextInput
+          value={efectivoContado}
+          onChangeText={setEfectivoContado}
+          placeholder="Efectivo contado"
+          placeholderTextColor={colors.muted}
+          keyboardType="decimal-pad"
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+        />
+        <TextInput
+          value={observacionesCierre}
+          onChangeText={setObservacionesCierre}
+          placeholder="Observaciones (opcional)"
+          placeholderTextColor={colors.muted}
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+        />
+        <PrimaryButton label={cerrandoTurno ? 'Cerrando…' : 'Cerrar turno'} variant="danger" disabled={cerrandoTurno} onPress={cerrarTurno} />
+        <PrimaryButton variant="outline" label="Cancelar" disabled={cerrandoTurno} onPress={() => setConfirmarCierre(false)} />
+      </AppModal>
+
       <AlertModal
         visible={!!alerta}
         title={alerta?.titulo ?? ''}
         message={alerta?.mensaje ?? ''}
         tipo={alerta?.tipo}
-        onClose={() => setAlerta(null)}
+        onClose={() => {
+          setAlerta(null);
+          if (corteCerrado) router.replace('/caja/abrir-turno');
+        }}
       />
     </View>
   );
@@ -276,4 +341,5 @@ const styles = StyleSheet.create({
   totalFila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingTop: 10 },
   barra: { position: 'absolute', left: 12, right: 12, bottom: 12, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metodo: { flex: 1, alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 12, paddingVertical: 12 },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, height: 44, fontSize: 15 },
 });

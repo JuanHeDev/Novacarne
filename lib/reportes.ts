@@ -1,5 +1,7 @@
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
+import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { LoteEntrada, formatNum } from '../components/lotes/helpers';
@@ -289,4 +291,177 @@ export async function exportarPreliminarExcel(
       filas: filasResumen,
     },
   ], `preliminar_${preliminar.id.slice(0, 8)}.xlsx`);
+}
+
+// ---------- Reporte de lotes de entrada por periodo (Excel y PDF) ----------
+
+export interface FilaPeriodo {
+  fecha: string;
+  sucursal: string;
+  movimiento: string;
+  usuario: string;
+  detalle: string;
+}
+
+const textoPeriodo = (desde: string, hasta: string) =>
+  `Del ${desde.split('-').reverse().join('/')} al ${hasta.split('-').reverse().join('/')}`;
+
+// Movimientos de los lotes de entrada cuya fecha de movimiento cae dentro del periodo (AAAA-MM-DD, inclusive)
+export async function fetchMovimientosPeriodo(desde: string, hasta: string): Promise<FilaPeriodo[]> {
+  const inicio = new Date(`${desde}T00:00:00`);
+  const fin = new Date(`${hasta}T23:59:59.999`);
+  // Un movimiento no puede ser anterior a la recepción del lote: se omiten los lotes recibidos después del periodo
+  const { data, error } = await supabase
+    .from('lotes_entrada')
+    .select('*, sucursales(nombre)')
+    .lte('fecha_recepcion', fin.toISOString());
+  if (error) throw new Error(error.message);
+
+  const filas: FilaPeriodo[] = [];
+  for (const e of (data as LoteEntrada[]) ?? []) {
+    const sucursal = e.sucursales?.nombre ?? 'Sin sucursal';
+    for (const m of await fetchMovimientosLote(e)) {
+      const t = new Date(m.fecha);
+      if (t >= inicio && t <= fin) {
+        filas.push({ fecha: m.fecha, sucursal, movimiento: m.titulo, usuario: m.usuario ?? '—', detalle: m.detalle });
+      }
+    }
+  }
+  return filas.sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
+}
+
+const COLUMNAS_PERIODO: Hoja['columnas'] = [
+  { titulo: 'Fecha del movimiento', ancho: 20, formato: FORMATO_FECHA },
+  { titulo: 'Sucursal', ancho: 22 },
+  { titulo: 'Movimiento', ancho: 24 },
+  { titulo: 'Realizado por', ancho: 24 },
+  { titulo: 'Detalle', ancho: 70 },
+];
+
+export async function exportarPeriodoExcel(desde: string, hasta: string) {
+  const filas = await fetchMovimientosPeriodo(desde, hasta);
+  if (filas.length === 0) throw new Error('No hay movimientos de lotes de entrada en el periodo seleccionado.');
+  await guardarLibro([{
+    nombre: 'Movimientos',
+    titulo: 'Reporte de lotes de entrada',
+    subtitulo: textoPeriodo(desde, hasta),
+    columnas: COLUMNAS_PERIODO,
+    filas: filas.map(f => [new Date(f.fecha), f.sucursal, f.movimiento, f.usuario, f.detalle.replace(/\n/g, ' | ')]),
+  }], `lotes_${desde}_${hasta}.xlsx`);
+}
+
+const escapar = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+// Barras de movimientos por día (SVG embebido, sin librerías)
+function graficoPorDia(filas: FilaPeriodo[]): string {
+  const conteo = new Map<string, number>();
+  filas.forEach(f => {
+    const dia = new Date(f.fecha).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit' });
+    conteo.set(dia, (conteo.get(dia) ?? 0) + 1);
+  });
+  const datos = [...conteo.entries()];
+  const max = Math.max(...datos.map(([, n]) => n), 1);
+  const ancho = 680, alto = 180, pie = 22;
+  const paso = ancho / Math.max(datos.length, 1);
+  const barras = datos.map(([etiqueta, n], i) => {
+    const h = ((alto - pie - 14) * n) / max;
+    const x = i * paso + paso * 0.15;
+    const y = alto - pie - h;
+    return `<rect x="${x}" y="${y}" width="${paso * 0.7}" height="${h}" fill="#170C79"/>
+      <text x="${x + paso * 0.35}" y="${y - 4}" text-anchor="middle" font-size="9" fill="#1F2933">${n}</text>
+      <text x="${x + paso * 0.35}" y="${alto - 6}" text-anchor="middle" font-size="8" fill="#666">${escapar(etiqueta)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${ancho} ${alto}" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <line x1="0" y1="${alto - pie}" x2="${ancho}" y2="${alto - pie}" stroke="#ccc"/>${barras}</svg>`;
+}
+
+function htmlPeriodo(filas: FilaPeriodo[], desde: string, hasta: string, logo: string): string {
+  const celdas = (f: FilaPeriodo) => [
+    new Date(f.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }),
+    f.sucursal, f.movimiento, f.usuario, f.detalle,
+  ].map(v => `<td>${escapar(v)}</td>`).join('');
+  const sucursales = new Set(filas.map(f => f.sucursal)).size;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    @page { margin: 16mm; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #1F2933; font-size: 10px; }
+    .cabecera { display: flex; align-items: center; gap: 14px; background: #170C79; color: #fff; padding: 12px 16px; border-radius: 8px; }
+    .cabecera img { height: 56px; }
+    .cabecera h1 { font-size: 18px; margin: 0; }
+    .cabecera .sub { color: #EFE3CA; margin-top: 4px; }
+    .resumen { display: flex; gap: 12px; margin: 14px 0; }
+    .tarjeta { flex: 1; border: 1px solid #ccc; border-radius: 8px; padding: 10px; background: #F7F1E3; }
+    .tarjeta b { display: block; font-size: 18px; color: #170C79; }
+    h2 { color: #170C79; font-size: 12px; margin: 16px 0 6px; }
+    table { width: 100%; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    th { background: #170C79; color: #fff; text-align: left; padding: 6px; }
+    td { border: 1px solid #ccc; padding: 5px; vertical-align: top; }
+    tr:nth-child(even) td { background: #F7F1E3; }
+  </style></head><body>
+    <div class="cabecera">
+      <img src="${logo}" alt="Novacarne"/>
+      <div>
+        <h1>Reporte de lotes de entrada</h1>
+        <div class="sub">${escapar(textoPeriodo(desde, hasta))}</div>
+      </div>
+    </div>
+    <div class="resumen">
+      <div class="tarjeta">Movimientos<b>${filas.length}</b></div>
+      <div class="tarjeta">Sucursales<b>${sucursales}</b></div>
+    </div>
+    <h2>Movimientos por día</h2>
+    ${graficoPorDia(filas)}
+    <h2>Detalle de movimientos</h2>
+    <table>
+      <thead><tr><th>Fecha del movimiento</th><th>Sucursal</th><th>Movimiento</th><th>Realizado por</th><th>Detalle</th></tr></thead>
+      <tbody>${filas.map(f => `<tr>${celdas(f)}</tr>`).join('')}</tbody>
+    </table>
+  </body></html>`;
+}
+
+// Logo de la app como data URI para que el HTML del PDF lo muestre sin red
+async function logoDataUri(): Promise<string> {
+  const asset = Asset.fromModule(require('../assets/images/logo/NOVACARNE.png'));
+  await asset.downloadAsync();
+  const res = await fetch(asset.localUri ?? asset.uri);
+  return `data:image/png;base64,${bytesABase64(new Uint8Array(await res.arrayBuffer()))}`;
+}
+
+// Web: abre el diálogo de impresión (guardar como PDF). Nativo: genera el PDF y abre el menú para compartirlo.
+export async function exportarPeriodoPDF(desde: string, hasta: string) {
+  // Web: la ventana se abre en el clic (antes de consultar) para que el navegador no la bloquee.
+  // El reporte va en una ventana aparte, así la página de la app no se toca.
+  const ventana = Platform.OS === 'web' ? window.open('', '_blank') : null;
+  try {
+    const filas = await fetchMovimientosPeriodo(desde, hasta);
+    if (filas.length === 0) throw new Error('No hay movimientos de lotes de entrada en el periodo seleccionado.');
+    const html = htmlPeriodo(filas, desde, hasta, await logoDataUri());
+    if (Platform.OS === 'web') {
+      if (!ventana) throw new Error('El navegador bloqueó la ventana del reporte. Permite las ventanas emergentes para este sitio.');
+      ventana.document.open();
+      ventana.document.write(html);
+      ventana.document.close();
+      const imprimir = () => {
+        ventana.focus();
+        ventana.print();
+      };
+      ventana.addEventListener('afterprint', () => ventana.close());
+      if (ventana.document.readyState === 'complete') imprimir();
+      else ventana.addEventListener('load', imprimir);
+      return;
+    }
+    await exportarPeriodoPDFNativo(html, desde, hasta);
+  } catch (err) {
+    ventana?.close();
+    throw err;
+  }
+}
+
+async function exportarPeriodoPDFNativo(html: string, desde: string, hasta: string) {
+  const { uri } = await Print.printToFileAsync({ html });
+  const nombre = `lotes_${desde}_${hasta}.pdf`;
+  const destino = `${FileSystem.cacheDirectory}${nombre}`;
+  await FileSystem.moveAsync({ from: uri, to: destino });
+  await Sharing.shareAsync(destino, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: nombre });
 }
