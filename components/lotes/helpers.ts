@@ -20,6 +20,10 @@ export interface LoteEntrada {
   captura_cerrada?: boolean;
   pesos_canales?: { num_canal: number; peso: number }[] | null;
   capturado_por?: string | null;
+  canales_nacionales?: number | null;
+  canales_extranjeros?: number | null;
+  cabezas_cantidad?: number | null;
+  cabezas_kg?: number | null;
 }
 
 export type PesoEditable = {

@@ -232,6 +232,23 @@ export default function EntradaCard({
         </View>
       </View>
 
+      <View style={styles.metricasRow}>
+        <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
+          <MaterialCommunityIcons name="flag" size={18} color={colors.accent} />
+          <Text style={[styles.metricaValorSmall, { color: colors.text }]} numberOfLines={1}>
+            {e.canales_nacionales ?? '—'} / {e.canales_extranjeros ?? '—'}
+          </Text>
+          <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Nacionales / extranjeros</Text>
+        </View>
+        <View style={[styles.metrica, { backgroundColor: colors.accent + '11' }]}>
+          <MaterialCommunityIcons name="pig-variant" size={18} color={colors.accent} />
+          <Text style={[styles.metricaValorSmall, { color: colors.text }]} numberOfLines={1}>
+            {e.cabezas_cantidad ?? '—'} · {e.cabezas_kg != null ? `${formatNum(e.cabezas_kg)} kg` : '—'}
+          </Text>
+          <Text style={[styles.metricaLabel, { color: colors.text + '99' }]}>Cabezas (unid. · kg)</Text>
+        </View>
+      </View>
+
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <KgTile icon="knife" label="Despiezado" valor={kgDespiezados} color={colors.accent} />
         <KgTile icon="minus-circle-outline" label="Merma" valor={mermaKgTotal} color="#d68910" />

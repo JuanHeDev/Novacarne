@@ -18,6 +18,10 @@ export interface Movimiento {
 
 export interface ResumenLote {
   canales: number;
+  nacionales: number;
+  extranjeros: number;
+  cabezas: number;
+  kgCabezas: number;
   kgCanal: number;
   kgCortes: number;
   merma: number;
@@ -59,8 +63,14 @@ export async function fetchMovimientosLote(e: LoteEntrada): Promise<Movimiento[]
     : { data: [] as { id: string; nombre: string }[] };
   const nombrePorId = new Map((prods ?? []).map(p => [p.id, p.nombre]));
 
+  const origen = e.canales_nacionales != null
+    ? ` (${e.canales_nacionales} nacionales · ${e.canales_extranjeros ?? 0} extranjeros)`
+    : '';
+  const cabezas = e.cabezas_cantidad != null
+    ? ` · ${e.cabezas_cantidad} cabezas · ${formatNum(Number(e.cabezas_kg ?? 0))} kg`
+    : '';
   const movs: Movimiento[] = [{
-    fecha: e.fecha_recepcion, titulo: 'Lote registrado', detalle: `${e.cantidad_canales} canales`, usuario: e.capturado_por ?? null,
+    fecha: e.fecha_recepcion, titulo: 'Lote registrado', detalle: `${e.cantidad_canales} canales${origen}${cabezas}`, usuario: e.capturado_por ?? null,
   }];
   (cambios ?? []).forEach(c => {
     const antes = (c.antes as { num_canal: number; peso: number }[] | null) ?? [];
@@ -97,10 +107,20 @@ export async function fetchMovimientosLote(e: LoteEntrada): Promise<Movimiento[]
 }
 
 // Totales de canal, kg y merma de uno o varios lotes
-export async function resumenLotes(lotes: { id: string; cantidad_canales: number; peso_total_lote: number }[]): Promise<ResumenLote> {
+type LoteResumen = {
+  id: string; cantidad_canales: number; peso_total_lote: number;
+  canales_nacionales?: number | null; canales_extranjeros?: number | null;
+  cabezas_cantidad?: number | null; cabezas_kg?: number | null;
+};
+
+export async function resumenLotes(lotes: LoteResumen[]): Promise<ResumenLote> {
   const ids = lotes.map(l => l.id);
   const resumen: ResumenLote = {
     canales: lotes.reduce((s, l) => s + (l.cantidad_canales || 0), 0),
+    nacionales: lotes.reduce((s, l) => s + (l.canales_nacionales || 0), 0),
+    extranjeros: lotes.reduce((s, l) => s + (l.canales_extranjeros || 0), 0),
+    cabezas: lotes.reduce((s, l) => s + (l.cabezas_cantidad || 0), 0),
+    kgCabezas: lotes.reduce((s, l) => s + Number(l.cabezas_kg || 0), 0),
     kgCanal: 0, kgCortes: 0, merma: 0,
   };
   if (ids.length === 0) return resumen;
@@ -291,7 +311,7 @@ export async function exportarPreliminarExcel(
   const filasResumen: (string | number)[][] = [];
   for (const [sucursal, lotes] of porSucursal) {
     const r = await resumenLotes(lotes);
-    filasResumen.push([sucursal, lotes.length, r.canales, r.kgCanal, r.kgCortes, r.merma]);
+    filasResumen.push([sucursal, lotes.length, r.canales, r.nacionales, r.extranjeros, r.cabezas, r.kgCabezas, r.kgCanal, r.kgCortes, r.merma]);
   }
   const subtitulo = `Compra ${fechaCorta(preliminar.fecha_compra)} · ${preliminar.cantidad_cerdo_en_pie} cerdos en pie`;
 
@@ -311,6 +331,10 @@ export async function exportarPreliminarExcel(
         { titulo: 'Sucursal', ancho: 24 },
         { titulo: 'Lotes', ancho: 10 },
         { titulo: 'Canales', ancho: 10 },
+        { titulo: 'Nacionales', ancho: 12 },
+        { titulo: 'Extranjeros', ancho: 12 },
+        { titulo: 'Cabezas (unid.)', ancho: 14 },
+        { titulo: 'Cabezas (kg)', ancho: 14, formato: FORMATO_KG },
         { titulo: 'Kg canal', ancho: 14, formato: FORMATO_KG },
         { titulo: 'Kg despiezados', ancho: 16, formato: FORMATO_KG },
         { titulo: 'Merma (kg)', ancho: 14, formato: FORMATO_KG },

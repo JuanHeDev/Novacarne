@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import Header from '../../components/Header';
@@ -16,6 +16,25 @@ import { getPerfil } from '../../lib/perfil';
 import { fuentes } from '../../lib/tipografia';
 
 const PROVEEDOR_FIJO = 'Rastro Delta';
+
+// Campo numérico de solo dígitos (con punto o coma si decimal)
+function CampoNumerico({ label, value, onChange, decimal, icon }: { label: string; value: string; onChange: (v: string) => void; decimal?: boolean; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <MaterialCommunityIcons name={icon} size={14} color={colors.accent} />
+        <Text style={{ color: colors.muted, fontSize: fuentes.caption, fontWeight: '600' }}>{label}</Text>
+      </View>
+      <TextInput
+        value={value}
+        onChangeText={t => onChange(decimal ? t.replace(/[^0-9.,]/g, '') : t.replace(/[^0-9]/g, ''))}
+        keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+        style={{ borderWidth: 1.5, borderRadius: 12, borderColor: colors.accent + '66', backgroundColor: colors.card, color: colors.text, paddingHorizontal: 12, height: 46, fontSize: 16, fontWeight: '600' }}
+      />
+    </View>
+  );
+}
 
 interface PreliminarOption {
   id: string;
@@ -44,6 +63,10 @@ export default function LotesEntrada() {
   const { isDark, colors } = useTheme();
   const { completarCanal, setLoteEntradaId } = useEntradas();
   const [notas, setNotas] = useState('');
+  const [canalesNacionales, setCanalesNacionales] = useState('');
+  const [canalesExtranjeros, setCanalesExtranjeros] = useState('');
+  const [cabezasCant, setCabezasCant] = useState('');
+  const [cabezasKgTxt, setCabezasKgTxt] = useState('');
 
   const [showSeleccionModal, setShowSeleccionModal] = useState(false);
   const [cargandoOpciones, setCargandoOpciones] = useState(false);
@@ -72,7 +95,12 @@ export default function LotesEntrada() {
   const mostrarNumCanales = numCanales > 0 ? numCanales : '--';
   const mostrarPesoTotal = pesoTotal > 0 ? pesoTotal.toFixed(2) : '--';
 
-  const cardWidth = isWeb ? 500 : isMobile ? width * 0.9 : 420;
+  // En web la tarjeta es más ancha (con tope) y queda centrada en la ventana
+  const cardWidth = isWeb ? Math.min(Math.max(width * 0.5, 640), 980) : isMobile ? width * 0.9 : 420;
+  // Tarjeta alargada: ocupa casi toda la altura disponible (en web tiene un tope para no estirarse de más)
+  const { height: alturaVentana } = useWindowDimensions();
+  // La tarjeta crece con su contenido y tiene tope con la altura de la ventana; si no cabe, la lista hace scroll
+  const cardMaxHeight = alturaVentana - (isWeb ? 150 : 140);
 
   const fetchPreliminares = async () => {
     setCargandoOpciones(true);
@@ -127,12 +155,51 @@ export default function LotesEntrada() {
     setUsuarioCaptura(perfil.nombre_completo);
   };
 
+  // Origen de canales y cabezas: todo obligatorio; nacionales + extranjeros = canales del lote
+  const validarOrigen = (): { error: string } | { nacionales: number; extranjeros: number; cabezasCantidad: number; cabezasKg: number } => {
+    const nacionales = parseInt(canalesNacionales, 10);
+    const extranjeros = parseInt(canalesExtranjeros, 10);
+    const cabezasCantidad = parseInt(cabezasCant, 10);
+    const cabezasKg = parseFloat(cabezasKgTxt.replace(',', '.'));
+    if (isNaN(nacionales) || isNaN(extranjeros) || nacionales < 0 || extranjeros < 0) {
+      return { error: 'Captura cuántos canales fueron nacionales y cuántos americanos.' };
+    }
+    if (nacionales + extranjeros !== numCanales) {
+      return { error: `Nacionales (${nacionales}) + americanos (${extranjeros}) debe ser igual a los ${numCanales} canales del lote.` };
+    }
+    if (isNaN(cabezasCantidad) || cabezasCantidad <= 0) return { error: 'Captura la cantidad de cabezas de cerdo.' };
+    // Regla: 1 cabeza por cada 2 canales
+    if (cabezasCantidad * 2 !== numCanales) {
+      return { error: `Debe haber 1 cabeza por cada 2 canales. Con ${numCanales} canales se esperan ${numCanales / 2} cabezas (capturaste ${cabezasCantidad}).` };
+    }
+    if (isNaN(cabezasKg) || cabezasKg <= 0) return { error: 'Captura los kg totales de las cabezas de cerdo.' };
+    // Cada cabeza entre 5 y 15 kg: se valida sobre el total (cabezas × 5 a cabezas × 15)
+    if (cabezasKg < cabezasCantidad * 5 || cabezasKg > cabezasCantidad * 15) {
+      return { error: `Cada cabeza debe pesar entre 5 y 15 kg. Con ${cabezasCantidad} cabezas, el total debe estar entre ${cabezasCantidad * 5} y ${cabezasCantidad * 15} kg.` };
+    }
+    return { nacionales: nacionales, extranjeros, cabezasCantidad, cabezasKg };
+  };
+
   const handleAceptar = () => {
+    const origen = validarOrigen();
+    if ('error' in origen) {
+      setAlertTitle('Datos incompletos');
+      setAlertMessage(origen.error);
+      setAlertVisible(true);
+      return;
+    }
     setShowSeleccionModal(true);
   };
 
   const handleConfirmarSeleccion = async () => {
     if (!preliminarId || !sucursalId || guardando) return;
+    const origen = validarOrigen();
+    if ('error' in origen) {
+      setAlertTitle('Datos incompletos');
+      setAlertMessage(origen.error);
+      setAlertVisible(true);
+      return;
+    }
 
     setGuardando(true);
 
@@ -180,6 +247,10 @@ export default function LotesEntrada() {
       // peso_total_lote es generada desde peso_bruto; pesoTotal ya viene neto de tara por canal
       peso_bruto: pesoTotal > 0 ? pesoTotal : null,
       capturado_por: usuarioCaptura || null,
+      canales_nacionales: origen.nacionales,
+      canales_extranjeros: origen.extranjeros,
+      cabezas_cantidad: origen.cabezasCantidad,
+      cabezas_kg: origen.cabezasKg,
     };
 
     const { data: loteCreado, error } = await supabase
@@ -219,9 +290,16 @@ export default function LotesEntrada() {
       <Header showBack />
 
       <View style={styles.centerWrapper}>
-        <View style={[styles.card, { backgroundColor: colors.card, width: cardWidth }]}>
-          <Text style={[styles.title, { color: colors.text }]}>Lote Entrada</Text>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, width: cardWidth, maxHeight: cardMaxHeight }]}>
+          <View style={[styles.banner, { backgroundColor: colors.accent }]}>
+            <MaterialCommunityIcons name="clipboard-list-outline" size={30} color={colors.onAccent} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.bannerTitulo, { color: colors.onAccent }]}>Lote de entrada</Text>
+              <Text style={[styles.bannerSub, { color: colors.onAccent }]}>{PROVEEDOR_FIJO} · Canales y cabezas</Text>
+            </View>
+          </View>
 
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
           <View style={styles.infoRow}>
             <View style={styles.iconColumn}>
               <Image
@@ -244,7 +322,8 @@ export default function LotesEntrada() {
             </View>
           </View>
 
-          <View style={styles.notesContainer}>
+          <View style={isWeb ? styles.filaSecciones : undefined}>
+          <View style={[styles.notesContainer, { backgroundColor: colors.accent + '0d' }, isWeb && { flex: 1 }]}>
             <Text style={[styles.dataLabel, { color: colors.text }]}>Notas (opcional)</Text>
             <TextInput
               style={[styles.notesInput, { borderColor: colors.accent, color: colors.text }]}
@@ -257,6 +336,23 @@ export default function LotesEntrada() {
             />
           </View>
 
+          <View style={[styles.notesContainer, { backgroundColor: colors.accent + '0d' }, isWeb && { flex: 1 }]}>
+            <Text style={[styles.dataLabel, { color: colors.text }]}>Origen de canales</Text>
+            <View style={[styles.filaCampos, isMobile && { flexDirection: 'column' }]}>
+              <CampoNumerico label="Nacionales" icon="flag" value={canalesNacionales} onChange={setCanalesNacionales} />
+              <CampoNumerico label="Americanos" icon="earth" value={canalesExtranjeros} onChange={setCanalesExtranjeros} />
+            </View>
+          </View>
+
+          <View style={[styles.notesContainer, { backgroundColor: colors.accent + '0d' }, isWeb && { flex: 1 }]}>
+            <Text style={[styles.dataLabel, { color: colors.text }]}>Cabezas de cerdo</Text>
+            <View style={[styles.filaCampos, isMobile && { flexDirection: 'column' }]}>
+              <CampoNumerico label="Cantidad (unid.)" icon="pig-variant" value={cabezasCant} onChange={setCabezasCant} />
+              <CampoNumerico label="Kg totales" icon="scale-bathroom" value={cabezasKgTxt} onChange={setCabezasKgTxt} decimal />
+            </View>
+          </View>
+          </View>
+
           <TouchableOpacity
             style={[
               styles.acceptButton,
@@ -266,6 +362,7 @@ export default function LotesEntrada() {
           >
             <Text style={[styles.acceptButtonText, { color: colors.onAccent }]}>Aceptar</Text>
           </TouchableOpacity>
+          </ScrollView>
         </View>
       </View>
 
@@ -369,16 +466,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   card: {
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: 'hidden',
     alignSelf: 'center',
-    marginTop: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
-  title: {
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 20,
+  },
+  bannerTitulo: {
     fontSize: fuentes.title,
-    fontWeight: 'bold',
-    marginBottom: 24,
+    fontWeight: '800',
+  },
+  bannerSub: {
+    fontSize: fuentes.caption,
+    opacity: 0.85,
+    marginTop: 2,
+  },
+  contenido: {
+    padding: 20,
+    gap: 6,
   },
   infoRow: {
     width: '100%',
@@ -413,9 +529,22 @@ const styles = StyleSheet.create({
     fontSize: fuentes.title,
     fontWeight: 'bold',
   },
+  filaCampos: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+    alignSelf: 'stretch',
+  },
+  filaSecciones: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'stretch',
+  },
   notesContainer: {
-    width: '100%',
-    marginTop: 16,
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 16,
+    gap: 6,
     alignSelf: 'center',
   },
   dropdown: {
@@ -462,9 +591,12 @@ const styles = StyleSheet.create({
   acceptButton: {
     width: '100%',
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
-    marginTop: 100,
+    marginTop: 18,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
   },
   acceptButtonText: {
     fontSize: fuentes.bodyLg,

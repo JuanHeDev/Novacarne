@@ -1,3 +1,4 @@
+import AlertModal from '../../components/AlertModal';
 import AppModal from '../../components/ui/AppModal';
 import PrimaryButton from '../../components/ui/PrimaryButton';
 import AppTextField from '../../components/ui/AppTextField';
@@ -103,9 +104,50 @@ export default function Entradas() {
     setShowConfigModal(true);
   };
 
-  const handleConfirmarConfig = () => {
+  // Canales que aún caben en un lote preliminar de hoy (o de ayer si no hay); null si no hay preliminar
+  const canalesDisponibles = async (): Promise<number | null> => {
+    for (let dias = 0; dias <= 1; dias++) {
+      const inicio = new Date();
+      inicio.setHours(0, 0, 0, 0);
+      inicio.setDate(inicio.getDate() - dias);
+      const fin = new Date(inicio);
+      fin.setDate(fin.getDate() + 1);
+      const { data: pres } = await supabase
+        .from('preliminar_lote')
+        .select('id, cantidad_cerdo_en_pie')
+        .is('deleted_at', null)
+        .gte('fecha_compra', inicio.toISOString())
+        .lt('fecha_compra', fin.toISOString());
+      if (pres && pres.length > 0) {
+        const { data: capturas } = await supabase
+          .from('lotes_entrada')
+          .select('preliminar_lote_id, cantidad_canales')
+          .in('preliminar_lote_id', pres.map(p => p.id));
+        return Math.max(...pres.map(p => {
+          const capturados = (capturas ?? [])
+            .filter(c => c.preliminar_lote_id === p.id)
+            .reduce((s, c) => s + (c.cantidad_canales ?? 0), 0);
+          return p.cantidad_cerdo_en_pie * 2 - capturados;
+        }));
+      }
+    }
+    return null;
+  };
+
+  const handleConfirmarConfig = async () => {
     const cantidad = parseInt(cantidadInput, 10);
     if (!cantidadInput.trim() || isNaN(cantidad) || cantidad <= 0) return;
+    const disponibles = await canalesDisponibles();
+    if (disponibles === null || cantidad > disponibles) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlertTipo('error');
+      setAlertTitle('Cantidad no válida');
+      setAlertMessage(disponibles === null
+        ? 'No hay lote preliminar registrado hoy ni ayer.'
+        : `La cantidad no puede superar el lote preliminar. Canales disponibles: ${Math.max(0, disponibles)}.`);
+      setAlertVisible(true);
+      return;
+    }
 
     const personas = [];
     if (cargaPorPersona) {
@@ -127,13 +169,48 @@ export default function Entradas() {
   };
 
   const [confirmarFinalizar, setConfirmarFinalizar] = useState(false);
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertTipo, setAlertTipo] = useState<'success' | 'error'>('error');
 
-  const handleFinalizarLote = () => {
+  // Valida el despiece del lote antes de cerrarlo: devuelve el motivo del error o null si está correcto
+  const validarDespieceLote = async (loteId: string): Promise<string | null> => {
+    const [{ data: lote }, { data: procesos }] = await Promise.all([
+      supabase.from('lotes_entrada').select('pesos_canales').eq('id', loteId).single(),
+      supabase.from('procesos_despiece').select('estado, peso_padre_kg').eq('lote_id', loteId),
+    ]);
+    if (!lote) return 'No se pudo leer el lote de entrada.';
+    const enProceso = (procesos ?? []).filter(p => p.estado === 'en_proceso').length;
+    if (enProceso > 0) return `Hay ${enProceso} despiece(s) en proceso. Finalízalos antes de cerrar el lote.`;
+    const finalizados = (procesos ?? []).filter(p => p.estado === 'finalizado');
+    if (finalizados.length === 0) return 'El lote no tiene despiece finalizado.';
+    const totalKg = ((lote.pesos_canales as { peso: number }[] | null) ?? []).reduce((s, p) => s + (p.peso || 0), 0);
+    const usadoKg = finalizados.reduce((s, p) => s + Number(p.peso_padre_kg || 0), 0);
+    const restante = totalKg - usadoKg;
+    if (restante > 0.001) return `Quedan ${restante.toFixed(2)} kg de canal sin despiezar en este lote.`;
+    return null;
+  };
+
+  const handleFinalizarLote = async () => {
+    setConfirmarFinalizar(false);
+    const error = loteEntradaId ? await validarDespieceLote(loteEntradaId) : 'No hay un lote activo.';
+    if (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlertTipo('error');
+      setAlertTitle('Despiece no válido');
+      setAlertMessage(error);
+      setAlertVisible(true);
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     finalizarLote();
     resetDespieceRegistros();
     resetCanalRegistros();
-    setConfirmarFinalizar(false);
+    setAlertTipo('success');
+    setAlertTitle('Despiece validado');
+    setAlertMessage('El despiece del lote se validó correctamente y el lote quedó finalizado.');
+    setAlertVisible(true);
   };
 
   return (
@@ -280,6 +357,8 @@ export default function Entradas() {
           <PrimaryButton label="Sí, finalizar" onPress={handleFinalizarLote} style={{ flex: 1 }} />
         </View>
       </AppModal>
+
+      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} tipo={alertTipo} onClose={() => setAlertVisible(false)} />
     </View>
   );
 }

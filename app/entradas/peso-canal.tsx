@@ -6,8 +6,10 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import AlertModal from '../../components/AlertModal';
 import Header from '../../components/Header';
 import { useCanal, type PesoRegistro } from '../../contexts/CanalContext';
 import { useEntradas } from '../../contexts/EntradasContext';
@@ -15,9 +17,14 @@ import { fuentes } from '../../lib/tipografia';
 
 type RegistrosMap = Record<number, number>;
 
+// Peso neto de cada canal (después de destarar) permitido, en kg
+const PESO_CANAL_MIN = 40;
+const PESO_CANAL_MAX = 80;
+
 export default function PesoCanal() {
   const router = useRouter();
   const { width, isMobile } = useBreakpoint();
+  const insets = useSafeAreaInsets();
   const { isDark, colors } = useTheme();
   const { agregarRegistros } = useCanal();
   const { cantidadCanales, personasCarga } = useEntradas();
@@ -30,7 +37,6 @@ export default function PesoCanal() {
 
   const cardWidth = isMobile ? width * 0.9 : 400;
 
-  const pesoActual = pesosMap[numCanal]?.toString() || peso;
 
   const indiceTara = taraMap[numCanal];
   const taraPeso = indiceTara !== undefined && personasCarga[indiceTara] ? personasCarga[indiceTara].peso : 0;
@@ -69,7 +75,33 @@ export default function PesoCanal() {
     }
   };
 
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertMessage, setAlertMessage] = useState('');
+
+  // Canales (número) cuyo peso neto queda fuera de 40–80 kg
+  const canalesFueraDeRango = (mapa: RegistrosMap) => Object.entries(mapa)
+    .filter(([canal, bruto]) => {
+      const tara = taraMap[Number(canal)];
+      const taraKg = tara !== undefined && personasCarga[tara] ? personasCarga[tara].peso : 0;
+      const neto = Math.max(0, bruto - taraKg);
+      return neto < PESO_CANAL_MIN || neto > PESO_CANAL_MAX;
+    })
+    .map(([canal]) => Number(canal))
+    .sort((a, b) => a - b);
+
+  const avisarPesoFuera = (canales: number[]) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    setAlertMessage(`El peso de canal debe estar entre ${PESO_CANAL_MIN} y ${PESO_CANAL_MAX} kg. Revisa el canal${canales.length > 1 ? 'es' : ''} ${canales.join(', ')}.`);
+    setAlertVisible(true);
+  };
+
   const handleFinalizar = () => {
+    const pesosConActual = peso ? { ...pesosMap, [numCanal]: parseFloat(peso) } : pesosMap;
+    const fuera = canalesFueraDeRango(pesosConActual);
+    if (fuera.length > 0) {
+      avisarPesoFuera(fuera);
+      return;
+    }
     setShowFinalizarModal(true);
   };
 
@@ -116,6 +148,10 @@ export default function PesoCanal() {
   };
 
   const handleNext = () => {
+    if (peso && canalesFueraDeRango({ [numCanal]: parseFloat(peso) }).length > 0) {
+      avisarPesoFuera([numCanal]);
+      return;
+    }
     guardarCanalActual();
     if (numCanal >= minCanales) return;
     setNumCanal(numCanal + 1);
@@ -134,13 +170,13 @@ export default function PesoCanal() {
         
         <Header showBack />
 
-        <View style={styles.centerWrapper}>
+        <ScrollView contentContainerStyle={[styles.centerWrapper, { paddingBottom: 16 + insets.bottom }]} showsVerticalScrollIndicator={false}>
           <View style={[styles.card, { backgroundColor: colors.card, width: cardWidth }]}>
           <View style={styles.iconSection}>
             <Text style={[styles.title, { color: colors.text }]}>Peso/Canal</Text>
             <Image
               source={require('../../assets/images/entradas/canal.png')}
-              style={styles.iconImage}
+              style={[styles.iconImage, isMobile && { width: 120, height: 120 }]}
               contentFit="contain"
             />
           </View>
@@ -158,7 +194,7 @@ export default function PesoCanal() {
                   style={[styles.inputPeso, { color: colors.text }]}
                   placeholder="0.00"
                   placeholderTextColor={colors.muted}
-                  value={pesoActual}
+                  value={peso}
                   onChangeText={(text) => {
                     const filtered = text.replace(/[^0-9.]/g, '');
                     const parts = filtered.split('.');
@@ -244,7 +280,7 @@ export default function PesoCanal() {
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+        </ScrollView>
       </View>
 
       <AppModal visible={showFinalizarModal} style={modalStyles.content}>
@@ -257,6 +293,8 @@ export default function PesoCanal() {
           <PrimaryButton label="Aceptar" onPress={confirmarFinalizar} style={{ flex: 1 }} />
         </View>
       </AppModal>
+
+      <AlertModal visible={alertVisible} title="Peso fuera de rango" message={alertMessage} tipo="error" onClose={() => setAlertVisible(false)} />
     </>
   );
 }
@@ -266,16 +304,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   centerWrapper: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 16,
   },
   card: {
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
     alignSelf: 'center',
-    marginTop: 40,
   },
   iconSection: {
     marginBottom: 16,
