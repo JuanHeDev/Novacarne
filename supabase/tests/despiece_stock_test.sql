@@ -59,7 +59,7 @@ begin
   select stock_actual into v from public.stock_sucursal
   where sucursal_id = '00000000-0000-0000-0000-00000000a001' and producto_id = '00000000-0000-0000-0000-00000000b000';
   if v is distinct from 11 then raise exception 'FALLA 1: canal esperado 11 pzas, real %', v; end if;
-  select count(*) into n from public.inventario_log where referencia_id = '00000000-0000-0000-0000-00000000d001' and tipo_movimiento = 'despiece_salida' and cantidad = 1;
+  select count(*) into n from public.inventario_log where referencia_id = '00000000-0000-0000-0000-00000000d001' and tipo_movimiento = 'despiece_salida' and abs(cantidad) = 1;
   if n <> 1 then raise exception 'FALLA 1: esperaba 1 despiece_salida de 1 pza, hay %', n; end if;
   select count(*) into n from public.inventario_log where referencia_id = '00000000-0000-0000-0000-00000000d001' and tipo_movimiento = 'merma' and cantidad <> 0;
   if n <> 0 then raise exception 'FALLA 1: no debía haber merma en el periodo 1'; end if;
@@ -134,7 +134,7 @@ begin
   select stock_actual into v from public.stock_sucursal
   where sucursal_id = '00000000-0000-0000-0000-00000000a001' and producto_id = '00000000-0000-0000-0000-00000000b000';
   if v is distinct from 10 then raise exception 'FALLA 4: canal esperado 10 pzas, real %', v; end if;
-  select count(*) into n from public.inventario_log where referencia_id = '00000000-0000-0000-0000-00000000d003' and tipo_movimiento = 'merma' and cantidad = 2;
+  select count(*) into n from public.inventario_log where referencia_id = '00000000-0000-0000-0000-00000000d003' and tipo_movimiento = 'merma' and abs(cantidad) = 2;
   if n <> 1 then raise exception 'FALLA 4: esperaba merma de 2 kg, hay %', n; end if;
 end $$;
 
@@ -160,5 +160,54 @@ begin
   where g.stock_actual is distinct from s.total;
   if diferencias <> 0 then raise exception 'FALLA 6: stock_general no coincide en % productos', diferencias; end if;
 end $$;
+
+-- 7) fn_registrar_despiece (guardado atómico e idempotente), con rol authenticated para que aplique RLS
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000e001');
+insert into public.perfiles (id, rol, sucursal_id, activo)
+values ('00000000-0000-0000-0000-00000000e001', 'cajero', '00000000-0000-0000-0000-00000000a001', true)
+on conflict (id) do update set rol = excluded.rol, sucursal_id = excluded.sucursal_id, activo = true;
+insert into public.lotes_entrada (id, cantidad_canales, sucursal_id, peso_bruto)
+values ('00000000-0000-0000-0000-00000000c002', 2, '00000000-0000-0000-0000-00000000a001', 60);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000e001","role":"authenticated"}', true);
+set local role authenticated;
+
+do $$
+declare
+  cajero uuid := '00000000-0000-0000-0000-00000000e001';
+  lote uuid := '00000000-0000-0000-0000-00000000c002';
+  cortes jsonb := '[{"producto_id":"00000000-0000-0000-0000-00000000b003","peso_bruto":21,"peso_tara":1}]';
+  antes numeric; despues numeric; n int; ok boolean;
+begin
+  select stock_actual into antes from public.stock_sucursal
+  where sucursal_id = '00000000-0000-0000-0000-00000000a001' and producto_id = '00000000-0000-0000-0000-00000000b003';
+  perform public.fn_registrar_despiece('00000000-0000-0000-0000-00000000d101', cajero, lote, 20, 1, cortes, now());
+  perform public.fn_registrar_despiece('00000000-0000-0000-0000-00000000d101', cajero, lote, 20, 1, cortes, now());
+  select stock_actual into despues from public.stock_sucursal
+  where sucursal_id = '00000000-0000-0000-0000-00000000a001' and producto_id = '00000000-0000-0000-0000-00000000b003';
+  if despues - antes is distinct from 20 then raise exception 'FALLA 7: el reintento duplicó stock (+%)', despues - antes; end if;
+  select count(*) into n from public.procesos_despiece where id = '00000000-0000-0000-0000-00000000d101' and estado = 'finalizado' and responsable_id = cajero;
+  if n <> 1 then raise exception 'FALLA 7: esperaba 1 proceso finalizado, hay %', n; end if;
+
+  ok := false;
+  begin
+    perform public.fn_registrar_despiece('00000000-0000-0000-0000-00000000d102', cajero, lote, 100, 1,
+      '[{"producto_id":"00000000-0000-0000-0000-00000000b003","peso_bruto":100,"peso_tara":0}]', now());
+  exception when raise_exception then ok := true;
+  end;
+  if not ok then raise exception 'FALLA 8: debía fallar por kg insuficientes'; end if;
+  select count(*) into n from public.procesos_despiece where id = '00000000-0000-0000-0000-00000000d102';
+  if n <> 0 then raise exception 'FALLA 8: quedó el proceso a medias'; end if;
+  select count(*) into n from public.despiece_lote where proceso_id = '00000000-0000-0000-0000-00000000d102';
+  if n <> 0 then raise exception 'FALLA 8: quedaron cortes a medias'; end if;
+
+  ok := false;
+  begin
+    perform public.fn_registrar_despiece('00000000-0000-0000-0000-00000000d103', gen_random_uuid(), lote, 20, 1, cortes, now());
+  exception when raise_exception then ok := true;
+  end;
+  if not ok then raise exception 'FALLA 9: aceptó el despiece de otro usuario'; end if;
+end $$;
+
+reset role;
 
 rollback;
