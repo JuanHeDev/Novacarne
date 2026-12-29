@@ -167,6 +167,8 @@ Requiere la migración `registrar_despiece` aplicada. En web, la app debe estar 
 | SC.5 | Finaliza sin red; desde otro dispositivo consume kg del mismo lote; reconecta. | Tarjeta con el motivo y botones Reintentar, Corregir, Descartar. |
 | SC.6 | Corregir, sal sin finalizar. Luego corrige y finaliza. | Al salir la tarjeta sigue intacta; al finalizar se sube con los pesos nuevos. |
 | SC.7 | Descartar un rechazado. | Muestra los cortes, pide confirmación y vuelve a habilitar Despiece. |
+| SC.8 | Sin red, toca "Finalizar" varias veces seguidas. | Se ve "Verificando..."; queda un solo pendiente. |
+| SC.9 | Cierra la app mientras dice "Guardando..." y reábrela. | Los cortes aparecen solo como pendiente, no como captura nueva. |
 
 ## 8. Regresión (lo que no debe romperse)
 

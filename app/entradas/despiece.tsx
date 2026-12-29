@@ -10,6 +10,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useDespiece, type CorteTara, type Registro } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import Header from '../../components/Header';
+import AppModal from '../../components/ui/AppModal';
+import { getPerfil } from '../../lib/perfil';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
 import { aCortes, esRechazo, kgEnCola, piezasEnCola, type SnapshotLote } from '../../lib/colaDespiece';
@@ -39,6 +41,14 @@ const taraOpciones = [
   { id: 6, nombre: 'Charola 1', peso: '0.5kg', icono: 'square-outline' },
   { id: 7, nombre: 'Charola 2', peso: '1.1kg', icono: 'square-outline' },
 ];
+
+const ESPERA_LECTURA_MS = 5_000;
+// Sin reintentos y con límite: con señal débil se pasa pronto a los datos guardados
+function limiteLectura() {
+  const control = new AbortController();
+  setTimeout(() => control.abort(), ESPERA_LECTURA_MS);
+  return control.signal;
+}
 
 const CLAVE_PRODUCTOS = 'novacarne_productos_despiece';
 
@@ -89,6 +99,9 @@ export default function Despiece() {
   const loteActivo = esAjuste || corregirId ? (typeof params.lote === 'string' ? params.lote : null) : loteEntradaId;
   const cola = useCola();
   const [guardando, setGuardando] = useState(false);
+  const [verificando, setVerificando] = useState(false);
+  // Candado síncrono: un segundo toque no puede abrir otro envío del mismo despiece
+  const ocupadoRef = useRef(false);
   const pendienteLote = !esAjuste && !guardando && cola.some(p => p.loteId === loteActivo && p.id !== corregirId);
   const [motivo, setMotivo] = useState('');
   const cargadoAjusteRef = useRef(false);
@@ -182,13 +195,14 @@ export default function Despiece() {
       .eq('categoria', 'carnes')
       .is('deleted_at', null)
       .order('nombre', { ascending: true });
-    if (!error && data) {
+    // Una lista vacía (sesión sin refrescar) no pisa el catálogo guardado
+    if (!error && data?.length) {
       setProductos(data);
       guardarEstado(CLAVE_PRODUCTOS, data);
-    } else if (error) {
+    } else {
       const guardados = await cargarEstado<ProductoDespiece[]>(CLAVE_PRODUCTOS);
       if (guardados) setProductos(guardados);
-      else console.error('Error fetching productos:', JSON.stringify(error, null, 2));
+      else if (error) console.error('Error fetching productos:', JSON.stringify(error, null, 2));
     }
     setCargandoProductos(false);
   };
@@ -347,8 +361,8 @@ export default function Despiece() {
   // Kg de canal del lote según el servidor. Sin red (y fuera de un ajuste) usa lo último guardado
   async function leerLoteServidor(loteId: string, excluirProcesoId?: string): Promise<{ error: string } | SnapshotLote> {
     const [{ data: lote, error: errLote }, { data: procesos, error: errUsados }] = await Promise.all([
-      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteId).single(),
-      supabase.from('procesos_despiece').select('id, cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteId).eq('estado', 'finalizado'),
+      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteId).abortSignal(limiteLectura()).retry(false).single(),
+      supabase.from('procesos_despiece').select('id, cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteId).eq('estado', 'finalizado').abortSignal(limiteLectura()).retry(false),
     ]);
     const falla = errLote ?? errUsados;
     if (falla || !lote) {
@@ -388,7 +402,12 @@ export default function Despiece() {
   const mermaKg = Math.max(0, kgDisponibles - kgCortes);
 
   async function handleFinalizar() {
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    setVerificando(true);
     const r = await leerCanalesLote(ajusteId ?? corregirId);
+    ocupadoRef.current = false;
+    setVerificando(false);
     if ('error' in r) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(r.error); setAlertVisible(true);
@@ -435,15 +454,19 @@ export default function Despiece() {
     // Con o sin red: primero a la cola del dispositivo y de ahí al servidor
     const id = corregirId ?? nuevoId();
     try {
-      await guardarPendiente({ id, usuarioId: userId, loteId: loteActivo!, consumoKg, piezas, registros, finalizadoAt: new Date().toISOString() });
+      const usuarioNombre = (await getPerfil())?.nombre_completo;
+      await guardarPendiente({ id, usuarioNombre, usuarioId: userId, loteId: loteActivo!, consumoKg, piezas, registros, finalizadoAt: new Date().toISOString() });
     } catch {
       return { error: 'No se pudo guardar el despiece en el dispositivo.' };
     }
+    // Ya está a salvo en la cola: se limpia la captura para que no se pueda enviar dos veces
+    resetRegistros();
     await sincronizarCola();
     const enCola = (await leerCola()).find(p => p.id === id);
     if (enCola?.rechazo) {
       // Con red se comporta como siempre: los cortes siguen en pantalla. Una corrección se queda en la cola
       if (!corregirId) await quitarPendiente(id);
+      registros.forEach(agregarRegistro);
       return { error: enCola.rechazo };
     }
     return { pendiente: !!enCola };
@@ -458,10 +481,13 @@ export default function Despiece() {
       setAlertTitle('Falta el motivo'); setAlertMessage('Indica el motivo del ajuste.'); setAlertVisible(true);
       return;
     }
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
     setShowFinalizarModal(false);
     setGuardando(true);
     const resultado = await guardarDespieceEnBD(consumoKg, piezas);
     if ('error' in resultado) {
+      ocupadoRef.current = false;
       setGuardando(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(resultado.error); setAlertVisible(true);
@@ -885,7 +911,13 @@ export default function Despiece() {
         </View>
       )}
 
-      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => { setAlertVisible(false); if (loteCerrado) router.back(); }} />
+      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => { setAlertVisible(false); setGuardando(false); ocupadoRef.current = false; if (loteCerrado) router.back(); }} />
+      {/* Bloquea la pantalla (y el botón atrás de Android) mientras se verifica o guarda */}
+      <AppModal visible={(verificando || guardando) && !alertVisible && !showFinalizarModal}>
+        <Text style={{ color: colors.text, fontSize: fuentes.bodyLg, textAlign: 'center' }}>
+          {guardando ? 'Guardando...' : 'Verificando...'}
+        </Text>
+      </AppModal>
     </View>
   );
 }

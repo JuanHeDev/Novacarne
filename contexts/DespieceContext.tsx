@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { sinEncolados } from '../lib/colaDespiece';
+import { leerCola } from '../lib/envioDespiece';
 import { cargarEstado, guardarEstado } from '../lib/persistencia';
 import { supabase } from '../lib/supabase';
 
@@ -51,9 +53,9 @@ export function DespieceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let activo = true;
-    cargarEstado<Registro[]>(CLAVE_PREFIJO + userId).then(persistido => {
+    Promise.all([cargarEstado<Registro[]>(CLAVE_PREFIJO + userId), leerCola()]).then(([persistido, cola]) => {
       if (!activo || !persistido) return;
-      setSessions(prev => ({ ...prev, [userId]: persistido }));
+      setSessions(prev => ({ ...prev, [userId]: sinEncolados(persistido, cola) }));
     });
     return () => {
       activo = false;

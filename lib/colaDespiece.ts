@@ -9,6 +9,7 @@ export type Pendiente = {
   consumoKg: number;
   piezas: number;
   registros: Registro[];
+  usuarioNombre?: string;
   finalizadoAt: string;
   rechazo?: string;
 };
@@ -25,6 +26,12 @@ export function aCortes(registros: Registro[]) {
     peso_bruto: r.peso,
     peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
   }));
+}
+
+// Si la app se cerró a medias, lo que ya está en la cola no debe reaparecer como captura nueva
+export function sinEncolados(registros: Registro[], cola: Pendiente[]): Registro[] {
+  const encolados = new Set(cola.flatMap(p => p.registros.map(r => r.id)));
+  return registros.filter(r => !encolados.has(r.id));
 }
 
 const delLote = (cola: Pendiente[], loteId: string, excluirId?: string) =>

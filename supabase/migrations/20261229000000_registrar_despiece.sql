@@ -8,6 +8,8 @@ begin
   if p_usuario_id is distinct from auth.uid() then
     raise exception 'Este despiece lo capturó otro usuario.';
   end if;
+  -- Un reintento que llega mientras el primer envío sigue en curso espera a que termine
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 0));
   if exists (select 1 from procesos_despiece where id = p_id and estado = 'finalizado') then
     return;
   end if;

@@ -28,7 +28,9 @@ export async function leerCola(): Promise<Pendiente[]> {
 let escritura: Promise<unknown> = Promise.resolve();
 function modificar(cambio: (cola: Pendiente[]) => Pendiente[]): Promise<void> {
   const siguiente = escritura.catch(() => {}).then(async () => {
-    const cola = cambio(await leerCola());
+    // Lectura directa: si falla, no se sobrescribe la cola como si estuviera vacía
+    const guardada = await AsyncStorage.getItem(CLAVE);
+    const cola = cambio(guardada ? JSON.parse(guardada) as Pendiente[] : []);
     // Sin guardarEstado: un fallo al guardar debe llegar al que llama para no perder los cortes
     await AsyncStorage.setItem(CLAVE, JSON.stringify(cola));
     oyentes.forEach(avisar => avisar(cola));

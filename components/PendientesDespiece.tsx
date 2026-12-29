@@ -40,7 +40,7 @@ export default function PendientesDespiece({ width }: { width: DimensionValue })
               Despiece de {p.consumoKg.toFixed(3)} kg · {new Date(p.finalizadoAt).toLocaleString('es-MX')}
             </Text>
             <Text style={{ color: p.rechazo ? colors.danger : colors.muted, fontSize: fuentes.small }}>
-              {!propio ? 'Pendiente de otro usuario' : p.rechazo ?? 'Pendiente de subir'}
+              {!propio ? `Pendiente de ${p.usuarioNombre ?? 'otro usuario'}: debe iniciar sesión aquí para subirlo` : p.rechazo ?? 'Pendiente de subir'}
             </Text>
             {propio && p.rechazo && (
               <View style={styles.botones}>
