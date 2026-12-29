@@ -49,7 +49,8 @@ export default function Inventario() {
       setCargando(true);
       const finDia = new Date(`${fecha}T23:59:59.999`).toISOString();
       let stockQ = supabase.from('stock_sucursal').select('sucursal_id, producto_id, stock_actual, productos(nombre, codigo_barras, categoria, unidad_medida)');
-      let movQ = supabase.from('inventario_log').select('sucursal_id, producto_id, cantidad').gt('created_at', finDia);
+      // Las mermas solo quedan en el kardex (no mueven stock, ver fn_finalizar_despiece) y van en kg: no se restan del saldo
+      let movQ = supabase.from('inventario_log').select('sucursal_id, producto_id, cantidad').gt('created_at', finDia).neq('tipo_movimiento', 'merma');
       if (sucursalId) {
         stockQ = stockQ.eq('sucursal_id', sucursalId);
         movQ = movQ.eq('sucursal_id', sucursalId);
