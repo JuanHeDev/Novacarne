@@ -7,6 +7,7 @@ import { CanalProvider } from '../contexts/CanalContext';
 import { DespieceProvider } from '../contexts/DespieceContext';
 import { EntradasProvider } from '../contexts/EntradasContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
+import { useSincronizarDespieces } from '../lib/envioDespiece';
 import { invalidatePerfil } from '../lib/perfil';
 import { supabase } from '../lib/supabase';
 import { fuentes } from '../lib/tipografia';
@@ -51,6 +52,7 @@ function RootLayoutContent() {
   const [userId, setUserId] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(false);
   const splashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useSincronizarDespieces();
 
   const mostrarSplash = () => {
     setShowSplash(true);
