@@ -19,6 +19,8 @@ export type Registro = {
 };
 
 type DespieceContextType = {
+  // Se conserva aunque getSession() no responda sin red
+  userId: string | null;
   registros: Registro[];
   agregarRegistro: (registro: Registro) => void;
   actualizarRegistro: (id: string, registro: Registro) => void;
@@ -97,7 +99,7 @@ export function DespieceProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <DespieceContext.Provider value={{ registros, agregarRegistro, actualizarRegistro, eliminarRegistro, resetRegistros }}>
+    <DespieceContext.Provider value={{ userId, registros, agregarRegistro, actualizarRegistro, eliminarRegistro, resetRegistros }}>
       {children}
     </DespieceContext.Provider>
   );

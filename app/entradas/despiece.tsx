@@ -12,6 +12,9 @@ import { useEntradas } from '../../contexts/EntradasContext';
 import Header from '../../components/Header';
 import AlertModal from '../../components/AlertModal';
 import { supabase } from '../../lib/supabase';
+import { aCortes, esRechazo, kgEnCola, piezasEnCola, type SnapshotLote } from '../../lib/colaDespiece';
+import { claveSnapshot, guardarPendiente, leerCola, nuevoId, quitarPendiente, sincronizarCola, useCola } from '../../lib/envioDespiece';
+import { cargarEstado, guardarEstado } from '../../lib/persistencia';
 import { fuentes } from '../../lib/tipografia';
 import { useTipografia } from '../../hooks/useTipografia';
 
@@ -36,6 +39,8 @@ const taraOpciones = [
   { id: 6, nombre: 'Charola 1', peso: '0.5kg', icono: 'square-outline' },
   { id: 7, nombre: 'Charola 2', peso: '1.1kg', icono: 'square-outline' },
 ];
+
+const CLAVE_PRODUCTOS = 'novacarne_productos_despiece';
 
 const TARA_ESPECIAL = { id: 99, nombre: 'Tara especial', peso: '0kg', icono: 'scale' };
 
@@ -73,13 +78,18 @@ export default function Despiece() {
   const [taraEspecialPeso, setTaraEspecialPeso] = useState('');
   const [taraCantidad, setTaraCantidad] = useState('');
 
-  const { registros, agregarRegistro, actualizarRegistro, eliminarRegistro, resetRegistros } = useDespiece();
+  const { userId, registros, agregarRegistro, actualizarRegistro, eliminarRegistro, resetRegistros } = useDespiece();
   const { completarDespiece, setDespieceCompletado, setDespieceConDatos, loteEntradaId } = useEntradas();
   // Ajuste de un periodo ya finalizado (solo admin): reutiliza esta pantalla
-  const params = useLocalSearchParams<{ ajuste?: string; lote?: string }>();
+  const params = useLocalSearchParams<{ ajuste?: string; lote?: string; corregir?: string }>();
   const ajusteId = typeof params.ajuste === 'string' ? params.ajuste : undefined;
   const esAjuste = !!ajusteId;
-  const loteActivo = esAjuste ? (typeof params.lote === 'string' ? params.lote : null) : loteEntradaId;
+  // Corrección de un pendiente rechazado: conserva su id
+  const corregirId = typeof params.corregir === 'string' ? params.corregir : undefined;
+  const loteActivo = esAjuste || corregirId ? (typeof params.lote === 'string' ? params.lote : null) : loteEntradaId;
+  const cola = useCola();
+  const [guardando, setGuardando] = useState(false);
+  const pendienteLote = !esAjuste && !guardando && cola.some(p => p.loteId === loteActivo && p.id !== corregirId);
   const [motivo, setMotivo] = useState('');
   const cargadoAjusteRef = useRef(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -92,7 +102,7 @@ export default function Despiece() {
   const [productos, setProductos] = useState<ProductoDespiece[]>([]);
   const [cargandoProductos, setCargandoProductos] = useState(true);
 
-  const puedeFinalizar = registros.length > 0;
+  const puedeFinalizar = registros.length > 0 && !guardando;
 
   useEffect(() => {
     fetchProductos();
@@ -109,6 +119,11 @@ export default function Despiece() {
       setAlertTitle('Captura cerrada'); setAlertMessage('La captura de este lote ya está cerrada; no se puede despiezar.'); setAlertVisible(true);
     });
     return () => { activo = false; };
+  }, [loteActivo]);
+
+  // Guarda los datos del lote mientras hay red, para poder finalizar sin ella
+  useEffect(() => {
+    if (loteActivo && !esAjuste) leerCanalesLote(corregirId);
   }, [loteActivo]);
 
   // Ajuste: carga los cortes del periodo como registros editables
@@ -154,8 +169,14 @@ export default function Despiece() {
       .eq('categoria', 'carnes')
       .is('deleted_at', null)
       .order('nombre', { ascending: true });
-    if (!error && data) setProductos(data);
-    else if (error) console.error('Error fetching productos:', JSON.stringify(error, null, 2));
+    if (!error && data) {
+      setProductos(data);
+      guardarEstado(CLAVE_PRODUCTOS, data);
+    } else if (error) {
+      const guardados = await cargarEstado<ProductoDespiece[]>(CLAVE_PRODUCTOS);
+      if (guardados) setProductos(guardados);
+      else console.error('Error fetching productos:', JSON.stringify(error, null, 2));
+    }
     setCargandoProductos(false);
   };
 
@@ -310,25 +331,41 @@ export default function Despiece() {
     if (editId === id) resetForm();
   }
 
-  // Lee el pool de kg de canal del lote y lo ya consumido por despieces finalizados.
-  // excluirProcesoId: en un ajuste, el periodo que se ajusta no cuenta como consumido
-  async function leerCanalesLote(excluirProcesoId?: string): Promise<{ error: string } | { totalKg: number; usadoKg: number; totalPiezas: number; usadoPiezas: number }> {
-    if (!loteActivo) return { error: 'No hay un lote de entrada asociado. Registra el lote antes del despiece.' };
+  // Kg de canal del lote según el servidor. Sin red (y fuera de un ajuste) usa lo último guardado
+  async function leerLoteServidor(loteId: string, excluirProcesoId?: string): Promise<{ error: string } | SnapshotLote> {
     const [{ data: lote, error: errLote }, { data: procesos, error: errUsados }] = await Promise.all([
-      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteActivo).single(),
-      supabase.from('procesos_despiece').select('id, cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteActivo).eq('estado', 'finalizado'),
+      supabase.from('lotes_entrada').select('cantidad_canales, pesos_canales').eq('id', loteId).single(),
+      supabase.from('procesos_despiece').select('id, cantidad_padre_usada, peso_padre_kg').eq('lote_id', loteId).eq('estado', 'finalizado'),
     ]);
-    if (errLote || !lote) return { error: 'No se pudo leer el lote de entrada.' };
-    if (errUsados) return { error: errUsados.message };
+    const falla = errLote ?? errUsados;
+    if (falla || !lote) {
+      if (esAjuste || (falla && esRechazo(falla))) return { error: falla?.message ?? 'No se pudo leer el lote de entrada.' };
+      return (await cargarEstado<SnapshotLote>(claveSnapshot(loteId))) ?? { error: 'Sin conexión y no hay datos guardados de este lote.' };
+    }
     const usados = (procesos ?? []).filter(u => u.id !== excluirProcesoId);
     const pesos = (lote.pesos_canales as { peso: number }[] | null) ?? [];
-    const totalKg = pesos.reduce((s, p) => s + (p.peso || 0), 0);
-    if (totalKg <= 0) return { error: 'El lote no tiene el peso de los canales. Revisa el pesaje.' };
-    return {
-      totalKg,
+    const snapshot = {
+      totalKg: pesos.reduce((s, p) => s + (p.peso || 0), 0),
       usadoKg: usados.reduce((s, u) => s + Number(u.peso_padre_kg), 0),
       totalPiezas: lote.cantidad_canales,
       usadoPiezas: usados.reduce((s, u) => s + Number(u.cantidad_padre_usada), 0),
+    };
+    if (!esAjuste) await guardarEstado(claveSnapshot(loteId), snapshot);
+    return snapshot;
+  }
+
+  // Lee el pool de kg de canal del lote y lo ya consumido (finalizado o pendiente de subir).
+  // excluirProcesoId: en un ajuste o corrección, ese periodo no cuenta como consumido
+  async function leerCanalesLote(excluirProcesoId?: string): Promise<{ error: string } | SnapshotLote> {
+    if (!loteActivo) return { error: 'No hay un lote de entrada asociado. Registra el lote antes del despiece.' };
+    const r = await leerLoteServidor(loteActivo, excluirProcesoId);
+    if ('error' in r) return r;
+    if (r.totalKg <= 0) return { error: 'El lote no tiene el peso de los canales. Revisa el pesaje.' };
+    const pendientes = await leerCola();
+    return {
+      ...r,
+      usadoKg: r.usadoKg + kgEnCola(pendientes, loteActivo, excluirProcesoId),
+      usadoPiezas: r.usadoPiezas + piezasEnCola(pendientes, loteActivo, excluirProcesoId),
     };
   }
 
@@ -338,7 +375,7 @@ export default function Despiece() {
   const mermaKg = Math.max(0, kgDisponibles - kgCortes);
 
   async function handleFinalizar() {
-    const r = await leerCanalesLote(ajusteId);
+    const r = await leerCanalesLote(ajusteId ?? corregirId);
     if ('error' in r) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(r.error); setAlertVisible(true);
@@ -356,81 +393,47 @@ export default function Despiece() {
     setShowFinalizarModal(true);
   }
 
-  // Devuelve null si todo se guardó; si no, el mensaje de error a mostrar.
-  // consumoKg = kg de canal que consume el despiece: los kg de cortes, o todo lo restante si se cierra el lote
-  async function guardarDespieceEnBD(consumoKg: number, piezas: number): Promise<string | null> {
-    if (registros.some(r => !r.productoId)) return 'Un corte no tiene producto asociado en el catálogo.';
+  // consumoKg = kg de canal que consume el despiece: los kg de cortes, o todo lo restante si se cierra el lote.
+  // pendiente = quedó en el dispositivo y se subirá cuando haya conexión
+  async function guardarDespieceEnBD(consumoKg: number, piezas: number): Promise<{ error: string } | { pendiente: boolean }> {
+    if (registros.some(r => !r.productoId)) return { error: 'Un corte no tiene producto asociado en el catálogo.' };
+    if (!userId) return { error: 'Tu sesión no es válida. Vuelve a iniciar sesión.' };
 
-    const { data: sesion } = await supabase.auth.getSession();
-    const uid = sesion.session?.user.id;
-    if (!uid) return 'Tu sesión no es válida. Vuelve a iniciar sesión.';
-
-    const [{ data: perfil, error: errPerfil }, { data: canal, error: errCanal }, lectura] = await Promise.all([
-      supabase.from('perfiles').select('sucursal_id').eq('id', uid).single(),
-      supabase.from('productos').select('id').eq('nombre', 'CANAL').is('deleted_at', null).single(),
-      leerCanalesLote(ajusteId),
-    ]);
-    if (errPerfil || !perfil?.sucursal_id) return 'Tu usuario no tiene sucursal asignada.';
-    if (errCanal || !canal) return 'No existe el producto CANAL en el catálogo.';
-    if ('error' in lectura) return lectura.error;
+    const lectura = await leerCanalesLote(ajusteId ?? corregirId);
+    if ('error' in lectura) return lectura;
     const kgRestantes = lectura.totalKg - lectura.usadoKg;
     if (kgCortes > kgRestantes + 0.001) {
-      return `Los cortes (${kgCortes.toFixed(3)} kg) superan los kg de canal disponibles (${kgRestantes.toFixed(3)} kg).`;
+      return { error: `Los cortes (${kgCortes.toFixed(3)} kg) superan los kg de canal disponibles (${kgRestantes.toFixed(3)} kg).` };
     }
-    if (consumoKg <= 0) return 'Captura cortes con peso antes de finalizar.';
+    if (consumoKg <= 0) return { error: 'Captura cortes con peso antes de finalizar.' };
 
     // Ajuste: la función del servidor revierte el periodo anterior y vuelve a validar y finalizar
     if (esAjuste) {
-      const cortesAjuste = registros.map(r => ({
-        producto_id: r.productoId,
-        peso_bruto: r.peso,
-        peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
-      }));
-      const { error: errAjuste } = await supabase.rpc('fn_ajustar_despiece', {
+      const { error } = await supabase.rpc('fn_ajustar_despiece', {
         p_proceso_id: ajusteId,
-        p_cortes: cortesAjuste,
+        p_cortes: aCortes(registros),
         p_consumo_kg: consumoKg,
         p_piezas: piezas,
         p_motivo: motivo.trim(),
       });
-      return errAjuste ? errAjuste.message : null;
+      return error ? { error: error.message } : { pendiente: false };
     }
 
-    // 1) Proceso en curso (sin mover stock todavía)
-    const { data: proceso, error: errProceso } = await supabase
-      .from('procesos_despiece')
-      .insert({
-        lote_id: loteActivo,
-        producto_padre_id: canal.id,
-        cantidad_padre_usada: piezas,
-        peso_padre_kg: consumoKg,
-        sucursal_id: perfil.sucursal_id,
-        responsable_id: uid,
-        estado: 'en_proceso',
-      })
-      .select('id')
-      .single();
-    if (errProceso) return errProceso.message;
-
-    // 2) Cortes con su peso bruto y tara (kg), ligados a este proceso
-    const cortes = registros.map(r => ({
-      proceso_id: proceso.id,
-      lote_id: loteActivo,
-      producto_id: r.productoId,
-      peso_bruto: r.peso,
-      peso_tara: Number((r.peso - (r.pesoReal ?? r.peso)).toFixed(3)),
-    }));
-    const { error: errCortes } = await supabase.from('despiece_lote').insert(cortes);
-    if (errCortes) return `Los cortes no se guardaron: ${errCortes.message}`;
-
-    // 3) Solo al final se finaliza: el trigger mueve el stock una única vez
-    const { error: errFinal } = await supabase
-      .from('procesos_despiece')
-      .update({ estado: 'finalizado', finalizado_at: new Date().toISOString() })
-      .eq('id', proceso.id);
-    if (errFinal) return errFinal.message;
-
-    return null;
+    // Con o sin red: primero a la cola del dispositivo y de ahí al servidor
+    const id = corregirId ?? nuevoId();
+    try {
+      await guardarPendiente({ id, usuarioId: userId, loteId: loteActivo!, consumoKg, piezas, registros, finalizadoAt: new Date().toISOString() });
+    } catch {
+      return { error: 'No se pudo guardar el despiece en el dispositivo.' };
+    }
+    await sincronizarCola();
+    const enCola = (await leerCola()).find(p => p.id === id);
+    if (enCola?.rechazo) {
+      // Con red se comporta como siempre: los cortes siguen en pantalla. Una corrección se queda en la cola
+      if (!corregirId) await quitarPendiente(id);
+      return { error: enCola.rechazo };
+    }
+    return { pendiente: !!enCola };
   }
 
   async function confirmarFinalizar() {
@@ -443,12 +446,15 @@ export default function Despiece() {
       return;
     }
     setShowFinalizarModal(false);
-    const error = await guardarDespieceEnBD(consumoKg, piezas);
-    if (error) {
+    setGuardando(true);
+    const resultado = await guardarDespieceEnBD(consumoKg, piezas);
+    if ('error' in resultado) {
+      setGuardando(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(error); setAlertVisible(true);
+      setAlertTitle('No se pudo finalizar el despiece'); setAlertMessage(resultado.error); setAlertVisible(true);
       return;
     }
+    const aviso = resultado.pendiente ? ' Pendiente de subir: se enviará cuando haya conexión.' : '';
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     resetRegistros();
     if (esAjuste) {
@@ -460,12 +466,12 @@ export default function Despiece() {
     if (!cerrarLote && quedanKg > 0.001) {
       // Queda pendiente: el lote sigue disponible para otro despiece
       setDespieceCompletado(false);
-      setAlertTitle('Despiece guardado'); setAlertMessage(`Quedan ${quedanKg.toFixed(3)} kg de canal por despiezar en este lote.`); setAlertVisible(true);
+      setAlertTitle('Despiece guardado'); setAlertMessage(`Quedan ${quedanKg.toFixed(3)} kg de canal por despiezar en este lote.${aviso}`); setAlertVisible(true);
       // back, no replace: replace apilaba /entradas otra vez y obligaba a varios clics para regresar
       router.back();
     } else {
       completarDespiece();
-      setAlertTitle('Enviado'); setAlertMessage('Despiece enviado correctamente'); setAlertVisible(true);
+      setAlertTitle(resultado.pendiente ? 'Despiece guardado' : 'Enviado'); setAlertMessage(resultado.pendiente ? aviso.trim() : 'Despiece enviado correctamente'); setAlertVisible(true);
       router.replace('/');
     }
   }
@@ -537,6 +543,18 @@ export default function Despiece() {
             </View>
           </View>
         ))}
+      </View>
+    );
+  }
+
+  if (pendienteLote) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <Header showBack />
+        <Text style={{ color: colors.text, textAlign: 'center', padding: 24, fontSize: fuentes.body }}>
+          Este lote tiene un despiece pendiente de subir.
+        </Text>
       </View>
     );
   }

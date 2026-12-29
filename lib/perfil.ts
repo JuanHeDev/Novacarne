@@ -1,3 +1,4 @@
+import { cargarEstado, guardarEstado } from './persistencia';
 import { supabase } from './supabase';
 
 export interface Perfil {
@@ -24,11 +25,15 @@ export async function getPerfil(): Promise<Perfil | null> {
   if (pending.has(user.id)) return pending.get(user.id)!;
 
   const promise = (async () => {
-    const { data: perfil } = await supabase
+    const clave = `novacarne_perfil_${user.id}`;
+    const { data: perfil, error } = await supabase
       .from('perfiles')
       .select('nombre_completo, rol, sucursal_id, avatar_url')
       .eq('id', user.id)
       .single();
+
+    // Sin red: último perfil leído (no se guarda en memoria para releerlo al reconectar). PGRST116 = no existe
+    if (error && error.code !== 'PGRST116') return cargarEstado<Perfil>(clave);
 
     const result: Perfil | null = perfil
       ? {
@@ -39,7 +44,10 @@ export async function getPerfil(): Promise<Perfil | null> {
         }
       : null;
 
-    if (result) cache.set(user.id, result);
+    if (result) {
+      cache.set(user.id, result);
+      guardarEstado(clave, result);
+    }
     return result;
   })();
 

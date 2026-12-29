@@ -2,8 +2,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { aCortes, sincronizar, type ErrorEnvio, type Pendiente } from './colaDespiece';
-import { cargarEstado } from './persistencia';
+import { aCortes, sincronizar, type ErrorEnvio, type Pendiente, type SnapshotLote } from './colaDespiece';
+import { cargarEstado, guardarEstado } from './persistencia';
 import { supabase } from './supabase';
 
 const CLAVE = 'novacarne_cola_despiece'; // del dispositivo, no del usuario: bloquea el cierre de turno a todos
@@ -11,6 +11,14 @@ const INTERVALO_MS = 30_000;
 const TIEMPO_ENVIO_MS = 15_000;
 
 const oyentes = new Set<(cola: Pendiente[]) => void>();
+
+export const claveSnapshot = (loteId: string) => `novacarne_snapshot_lote_${loteId}`;
+
+// Lo recién subido ya está consumido: sin esto, otra caída de red mostraría kg de más
+async function consumirSnapshot(p: Pendiente): Promise<void> {
+  const s = await cargarEstado<SnapshotLote>(claveSnapshot(p.loteId));
+  if (s) await guardarEstado(claveSnapshot(p.loteId), { ...s, usadoKg: s.usadoKg + p.consumoKg, usadoPiezas: s.usadoPiezas + p.piezas });
+}
 
 export async function leerCola(): Promise<Pendiente[]> {
   return (await cargarEstado<Pendiente[]>(CLAVE)) ?? [];
@@ -67,6 +75,7 @@ async function ejecutar(): Promise<void> {
   const enviados = new Set(antes.filter(p => !despues.has(p.id)).map(p => p.id));
   const rechazados = new Map(antes.filter(p => !p.rechazo && despues.get(p.id)?.rechazo).map(p => [p.id, despues.get(p.id)!.rechazo]));
   if (enviados.size === 0 && rechazados.size === 0) return;
+  for (const p of antes) if (enviados.has(p.id)) await consumirSnapshot(p);
   await modificar(cola => cola
     .filter(p => !enviados.has(p.id))
     .map(p => rechazados.has(p.id) ? { ...p, rechazo: rechazados.get(p.id) } : p));
