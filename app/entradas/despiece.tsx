@@ -102,6 +102,8 @@ export default function Despiece() {
   const [verificando, setVerificando] = useState(false);
   // Candado síncrono: un segundo toque no puede abrir otro envío del mismo despiece
   const ocupadoRef = useRef(false);
+  // Salida diferida: el aviso de "Pendiente de subir" se lee antes de cambiar de pantalla
+  const alCerrarRef = useRef<(() => void) | null>(null);
   const pendienteLote = !esAjuste && !guardando && cola.some(p => p.loteId === loteActivo && p.id !== corregirId);
   const [motivo, setMotivo] = useState('');
   const cargadoAjusteRef = useRef(false);
@@ -507,11 +509,13 @@ export default function Despiece() {
       if (loteActivo === loteEntradaId) setDespieceCompletado(false);
       setAlertTitle('Despiece guardado'); setAlertMessage(`Quedan ${quedanKg.toFixed(3)} kg de canal por despiezar en este lote.${aviso}`); setAlertVisible(true);
       // back, no replace: replace apilaba /entradas otra vez y obligaba a varios clics para regresar
-      router.back();
+      if (resultado.pendiente) alCerrarRef.current = () => router.back();
+      else router.back();
     } else {
       if (loteActivo === loteEntradaId) completarDespiece();
       setAlertTitle(resultado.pendiente ? 'Despiece guardado' : 'Enviado'); setAlertMessage(resultado.pendiente ? aviso.trim() : 'Despiece enviado correctamente'); setAlertVisible(true);
-      router.replace('/');
+      if (resultado.pendiente) alCerrarRef.current = () => router.replace('/');
+      else router.replace('/');
     }
   }
 
@@ -911,7 +915,13 @@ export default function Despiece() {
         </View>
       )}
 
-      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => { setAlertVisible(false); setGuardando(false); ocupadoRef.current = false; if (loteCerrado) router.back(); }} />
+      <AlertModal visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => {
+        setAlertVisible(false);
+        const salir = alCerrarRef.current;
+        if (salir) { alCerrarRef.current = null; salir(); return; }
+        setGuardando(false); ocupadoRef.current = false;
+        if (loteCerrado) router.back();
+      }} />
       {/* Bloquea la pantalla (y el botón atrás de Android) mientras se verifica o guarda */}
       <AppModal visible={(verificando || guardando) && !alertVisible && !showFinalizarModal}>
         <Text style={{ color: colors.text, fontSize: fuentes.bodyLg, textAlign: 'center' }}>

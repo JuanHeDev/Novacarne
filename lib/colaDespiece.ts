@@ -12,6 +12,7 @@ export type Pendiente = {
   usuarioNombre?: string;
   finalizadoAt: string;
   rechazo?: string;
+  aviso?: string; // último error del servidor que se sigue reintentando
 };
 export type ErrorEnvio = { code?: string; message: string } | null;
 
@@ -57,7 +58,11 @@ export async function sincronizar(
     const error = await enviar(p);
     if (!error) continue;
     if (esRechazo(error)) restantes.push({ ...p, rechazo: error.message });
-    else { sinRed = true; restantes.push(p); }
+    else {
+      // Sin código = no hubo respuesta: no tiene caso intentar los siguientes
+      sinRed = !error.code;
+      restantes.push({ ...p, aviso: error.code ? error.message : undefined });
+    }
   }
   return restantes;
 }

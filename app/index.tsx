@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import Header from '../components/Header';
+import PendientesDespiece from '../components/PendientesDespiece';
 import { useEsTelefono } from '../lib/dispositivo';
 import { getPerfil } from '../lib/perfil';
 import { fuentes } from '../lib/tipografia';
@@ -100,6 +101,7 @@ export default function Index() {
             </View>
           </View>
         </View>
+        {isAdmin && <PendientesDespiece width={cardWidth} />}
       </ScrollView>
     </View>
   );

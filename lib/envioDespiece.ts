@@ -40,7 +40,7 @@ function modificar(cambio: (cola: Pendiente[]) => Pendiente[]): Promise<void> {
 }
 
 export function guardarPendiente(p: Pendiente): Promise<void> {
-  const nuevo = { ...p, rechazo: undefined };
+  const nuevo = { ...p, rechazo: undefined, aviso: undefined };
   return modificar(cola => cola.some(x => x.id === p.id) ? cola.map(x => x.id === p.id ? nuevo : x) : [...cola, nuevo]);
 }
 
@@ -76,11 +76,16 @@ async function ejecutar(): Promise<void> {
   const despues = new Map((await sincronizar(antes, usuarioId, enviar)).map(p => [p.id, p]));
   const enviados = new Set(antes.filter(p => !despues.has(p.id)).map(p => p.id));
   const rechazados = new Map(antes.filter(p => !p.rechazo && despues.get(p.id)?.rechazo).map(p => [p.id, despues.get(p.id)!.rechazo]));
-  if (enviados.size === 0 && rechazados.size === 0) return;
+  const cambio = (p: Pendiente) => {
+    const d = despues.get(p.id);
+    return !!d && (d.rechazo !== p.rechazo || d.aviso !== p.aviso);
+  };
+  if (enviados.size === 0 && !antes.some(cambio)) return;
+  const avisos = new Map(antes.filter(cambio).map(p => [p.id, despues.get(p.id)!.aviso]));
   for (const p of antes) if (enviados.has(p.id)) await consumirSnapshot(p);
   await modificar(cola => cola
     .filter(p => !enviados.has(p.id))
-    .map(p => rechazados.has(p.id) ? { ...p, rechazo: rechazados.get(p.id) } : p));
+    .map(p => avisos.has(p.id) ? { ...p, aviso: avisos.get(p.id), rechazo: rechazados.get(p.id) ?? p.rechazo } : p));
 }
 
 // Una ejecución a la vez; quien llama durante un envío espera su propio turno

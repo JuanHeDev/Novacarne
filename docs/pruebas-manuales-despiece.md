@@ -169,6 +169,7 @@ Requiere la migración `registrar_despiece` aplicada. En web, la app debe estar 
 | SC.7 | Descartar un rechazado. | Muestra los cortes, pide confirmación y vuelve a habilitar Despiece. |
 | SC.8 | Sin red, toca "Finalizar" varias veces seguidas. | Se ve "Verificando..."; queda un solo pendiente. |
 | SC.9 | Cierra la app mientras dice "Guardando..." y reábrela. | Los cortes aparecen solo como pendiente, no como captura nueva. |
+| SC.10 | Con un pendiente de un cajero, inicia sesión como administrador en el mismo dispositivo y descártalo en Inicio. | Puede cerrarse el turno; al volver el cajero, Despiece está habilitado. |
 
 ## 8. Regresión (lo que no debe romperse)
 

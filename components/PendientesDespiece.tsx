@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { useDespiece } from '../contexts/DespieceContext';
 import { useEntradas } from '../contexts/EntradasContext';
 import { useTheme } from '../contexts/ThemeContext';
 import type { Pendiente } from '../lib/colaDespiece';
 import { quitarPendiente, reintentar, useCola } from '../lib/envioDespiece';
+import { getPerfil } from '../lib/perfil';
 import { fuentes } from '../lib/tipografia';
 import AppModal from './ui/AppModal';
 import PrimaryButton from './ui/PrimaryButton';
@@ -18,6 +19,12 @@ export default function PendientesDespiece({ width }: { width: DimensionValue })
   const { loteEntradaId, setDespieceCompletado } = useEntradas();
   const cola = useCola();
   const [aDescartar, setADescartar] = useState<Pendiente | null>(null);
+
+  // El administrador puede descartar cualquier pendiente (p. ej. si su cajero no vuelve y bloquea el turno)
+  const [esAdmin, setEsAdmin] = useState(false);
+  useEffect(() => {
+    getPerfil().then(perfil => setEsAdmin(perfil?.rol === 'administrador'));
+  }, []);
 
   if (cola.length === 0) return null;
 
@@ -40,12 +47,16 @@ export default function PendientesDespiece({ width }: { width: DimensionValue })
               Despiece de {p.consumoKg.toFixed(3)} kg · {new Date(p.finalizadoAt).toLocaleString('es-MX')}
             </Text>
             <Text style={{ color: p.rechazo ? colors.danger : colors.muted, fontSize: fuentes.small }}>
-              {!propio ? `Pendiente de ${p.usuarioNombre ?? 'otro usuario'}: debe iniciar sesión aquí para subirlo` : p.rechazo ?? 'Pendiente de subir'}
+              {!propio ? `Pendiente de ${p.usuarioNombre ?? 'otro usuario'}: debe iniciar sesión aquí para subirlo` : p.rechazo ?? (p.aviso ? `Pendiente de subir. Último error: ${p.aviso}` : 'Pendiente de subir')}
             </Text>
-            {propio && p.rechazo && (
+            {(esAdmin || (propio && p.rechazo)) && (
               <View style={styles.botones}>
-                <PrimaryButton label="Reintentar" onPress={() => reintentar(p.id)} style={styles.boton} />
-                <PrimaryButton label="Corregir" variant="outline" disabled={hayOtraCaptura} onPress={() => router.push({ pathname: '/entradas/despiece', params: { corregir: p.id, lote: p.loteId } })} style={styles.boton} />
+                {propio && p.rechazo && (
+                  <>
+                    <PrimaryButton label="Reintentar" onPress={() => reintentar(p.id)} style={styles.boton} />
+                    <PrimaryButton label="Corregir" variant="outline" disabled={hayOtraCaptura} onPress={() => router.push({ pathname: '/entradas/despiece', params: { corregir: p.id, lote: p.loteId } })} style={styles.boton} />
+                  </>
+                )}
                 <PrimaryButton label="Descartar" variant="danger" onPress={() => setADescartar(p)} style={styles.boton} />
               </View>
             )}

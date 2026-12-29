@@ -28,7 +28,7 @@ export default function Entradas() {
   const { resetRegistros: resetCanalRegistros } = useCanal();
   const {
     nuevoLoteActivo, canalCompletado, despieceHabilitado, despieceCompletado, despieceConDatos, loteEntradaId,
-    setNuevoLoteActivo, setCantidadCanales, setPersonasCarga, setLoteEntradaId, completarCanal,
+    setDespieceCompletado, setNuevoLoteActivo, setCantidadCanales, setPersonasCarga, setLoteEntradaId, completarCanal,
     finalizarLote,
   } = useEntradas();
 
@@ -48,6 +48,15 @@ export default function Entradas() {
           finalizarLote();
           resetDespieceRegistros();
           resetCanalRegistros();
+        } else if (despieceCompletado && !(await leerCola()).some(p => p.loteId === loteEntradaId)) {
+          // Un pendiente descartado (quizá por el administrador) deja kg sin despiezar: se vuelve a habilitar
+          const [{ data: lote }, { data: procesos }] = await Promise.all([
+            supabase.from('lotes_entrada').select('pesos_canales').eq('id', loteEntradaId).single(),
+            supabase.from('procesos_despiece').select('peso_padre_kg').eq('lote_id', loteEntradaId).eq('estado', 'finalizado'),
+          ]);
+          if (!activo || !lote || !procesos) return;
+          const totalKg = ((lote.pesos_canales as { peso: number }[] | null) ?? []).reduce((s, p) => s + (p.peso || 0), 0);
+          if (procesos.reduce((s, p) => s + Number(p.peso_padre_kg), 0) < totalKg - 0.001) setDespieceCompletado(false);
         }
         return;
       }
