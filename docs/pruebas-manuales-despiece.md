@@ -154,6 +154,20 @@ having g.stock_actual <> sum(s.stock_actual);  -- debe devolver 0 filas
 |---|------|--------------------|
 | 7.1 | Como administrador, consulta productos. | El stock visible coincide con `stock_general`/`stock_sucursal` (anota si la pantalla de consultas usa `productos.stock_actual`, que ya no existe). |
 
+## Sin conexión (despiece)
+
+Requiere la migración `registrar_despiece` aplicada. En web, la app debe estar ya abierta antes de cortar la red.
+
+| # | Paso | Resultado esperado |
+|---|------|--------------------|
+| SC.1 | Abre Despiece con red, activa modo avión, captura cortes y finaliza. | "Pendiente de subir"; la tarjeta aparece en Entradas. |
+| SC.2 | (Nativo) Cierra y reabre la app sin red, con la sesión abierta hace menos de 1 h. | La tarjeta sigue ahí; Despiece muestra cortes y lote. |
+| SC.3 | Intenta otro despiece del mismo lote, "Finalizar lote" y cerrar turno. | Los tres se bloquean. |
+| SC.4 | Recupera la red y espera hasta 30 s. | La tarjeta desaparece; hay un solo proceso en `procesos_despiece` y el stock sube una vez. |
+| SC.5 | Finaliza sin red; desde otro dispositivo consume kg del mismo lote; reconecta. | Tarjeta con el motivo y botones Reintentar, Corregir, Descartar. |
+| SC.6 | Corregir, sal sin finalizar. Luego corrige y finaliza. | Al salir la tarjeta sigue intacta; al finalizar se sube con los pesos nuevos. |
+| SC.7 | Descartar un rechazado. | Muestra los cortes, pide confirmación y vuelve a habilitar Despiece. |
+
 ## 8. Regresión (lo que no debe romperse)
 
 - [ ] Login y cierre de sesión.

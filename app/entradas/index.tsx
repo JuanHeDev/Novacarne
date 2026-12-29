@@ -9,10 +9,13 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Header from '../../components/Header';
+import PendientesDespiece from '../../components/PendientesDespiece';
 import { useCanal } from '../../contexts/CanalContext';
 import { useDespiece } from '../../contexts/DespieceContext';
 import { useEntradas } from '../../contexts/EntradasContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { kgEnCola } from '../../lib/colaDespiece';
+import { leerCola } from '../../lib/envioDespiece';
 import { getPerfil } from '../../lib/perfil';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
@@ -64,10 +67,12 @@ export default function Entradas() {
         .eq('estado', 'finalizado');
       const usadosKg = new Map<string, number>();
       (procesos ?? []).forEach(p => usadosKg.set(p.lote_id, (usadosKg.get(p.lote_id) ?? 0) + Number(p.peso_padre_kg)));
+      // Lo pendiente de subir en este dispositivo también cuenta como consumido
+      const cola = await leerCola();
       const pendiente = lotes.find(l => {
         if (l.captura_cerrada) return false;
         const totalKg = ((l.pesos_canales as { peso: number }[] | null) ?? []).reduce((s, p) => s + (p.peso || 0), 0);
-        return totalKg > 0 && (usadosKg.get(l.id) ?? 0) < totalKg - 0.001;
+        return totalKg > 0 && (usadosKg.get(l.id) ?? 0) + kgEnCola(cola, l.id) < totalKg - 0.001;
       });
       if (activo && pendiente) {
         setLoteEntradaId(pendiente.id);
@@ -176,6 +181,7 @@ export default function Entradas() {
 
   // Valida el despiece del lote antes de cerrarlo: devuelve el motivo del error o null si está correcto
   const validarDespieceLote = async (loteId: string): Promise<string | null> => {
+    if ((await leerCola()).some(p => p.loteId === loteId)) return 'Hay despieces pendientes de subir.';
     const [{ data: lote }, { data: procesos }] = await Promise.all([
       supabase.from('lotes_entrada').select('pesos_canales').eq('id', loteId).single(),
       supabase.from('procesos_despiece').select('estado, peso_padre_kg').eq('lote_id', loteId),
@@ -285,6 +291,7 @@ export default function Entradas() {
           )}
         </View>
       </View>
+      <PendientesDespiece width={cardWidth} />
       </View>
 
       {/* ——— MODAL CONFIGURACIÓN DE CANALES ——— */}

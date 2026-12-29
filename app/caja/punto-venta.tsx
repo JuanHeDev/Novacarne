@@ -9,6 +9,7 @@ import AppModal from '../../components/ui/AppModal';
 import PrimaryButton from '../../components/ui/PrimaryButton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
+import { leerCola } from '../../lib/envioDespiece';
 import { supabase } from '../../lib/supabase';
 import { fuentes } from '../../lib/tipografia';
 
@@ -115,6 +116,14 @@ export default function PuntoVenta() {
       return;
     }
     setCerrandoTurno(true);
+    // El servidor no sabe de los despieces sin subir: se bloquea desde el dispositivo que los tiene
+    if ((await leerCola()).length > 0) {
+      setCerrandoTurno(false);
+      setConfirmarCierre(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setAlerta({ titulo: 'No se pudo cerrar el turno', mensaje: 'Hay despieces pendientes de subir en este dispositivo.', tipo: 'error' });
+      return;
+    }
     const { data, error } = await supabase.rpc('fn_cerrar_turno', {
       p_saldo_real: contado,
       p_observaciones: observacionesCierre,

@@ -161,6 +161,19 @@ export default function Despiece() {
     })();
   }, []);
 
+  // Corrección: carga los cortes del pendiente rechazado. La cola no se toca hasta finalizar;
+  // al salir se limpia la captura (también con el botón atrás del sistema)
+  useEffect(() => {
+    if (!corregirId) return;
+    leerCola().then(pendientes => {
+      const pendiente = pendientes.find(p => p.id === corregirId);
+      if (!pendiente) return router.back();
+      resetRegistros();
+      pendiente.registros.forEach(agregarRegistro);
+    });
+    return () => resetRegistros();
+  }, []);
+
   const fetchProductos = async () => {
     setCargandoProductos(true);
     const { data, error } = await supabase
@@ -465,12 +478,12 @@ export default function Despiece() {
     const quedanKg = kgDisponibles - consumoKg;
     if (!cerrarLote && quedanKg > 0.001) {
       // Queda pendiente: el lote sigue disponible para otro despiece
-      setDespieceCompletado(false);
+      if (loteActivo === loteEntradaId) setDespieceCompletado(false);
       setAlertTitle('Despiece guardado'); setAlertMessage(`Quedan ${quedanKg.toFixed(3)} kg de canal por despiezar en este lote.${aviso}`); setAlertVisible(true);
       // back, no replace: replace apilaba /entradas otra vez y obligaba a varios clics para regresar
       router.back();
     } else {
-      completarDespiece();
+      if (loteActivo === loteEntradaId) completarDespiece();
       setAlertTitle(resultado.pendiente ? 'Despiece guardado' : 'Enviado'); setAlertMessage(resultado.pendiente ? aviso.trim() : 'Despiece enviado correctamente'); setAlertVisible(true);
       router.replace('/');
     }
@@ -573,7 +586,7 @@ export default function Despiece() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <Header showBack onBackPress={() => { if (esAjuste) resetRegistros(); else setDespieceConDatos(registros.length > 0); router.back(); }} />
+      <Header showBack onBackPress={() => { if (esAjuste || corregirId) resetRegistros(); else setDespieceConDatos(registros.length > 0); router.back(); }} />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <Text style={[styles.pageTitle, { color: colors.text, fontSize: titleSize }]}>Despiece</Text>
